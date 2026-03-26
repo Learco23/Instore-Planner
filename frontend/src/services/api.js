@@ -58,7 +58,7 @@ export const getLoopSettings = () => axios.get(`${API}/loop-settings`);
 export const createLoopSettings = (data) => axios.post(`${API}/loop-settings`, data);
 
 // Pricing Preview
-export const previewPricing = (data) => axios.post(`${API}/pricing/preview`, null, { params: data });
+export const previewPricing = (data) => axios.post(`${API}/pricing/preview`, data);
 
 // Forecast
 export const getForecastSummary = (params) => axios.get(`${API}/forecast/summary`, { params });

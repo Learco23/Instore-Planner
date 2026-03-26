@@ -676,20 +676,23 @@ async def delete_line_item(line_item_id: str, user: dict = Depends(get_current_u
 
 # ============== PRICING PREVIEW ==============
 
+class PricingPreviewRequest(BaseModel):
+    country_id: str
+    start_date: str
+    end_date: str
+    spot_length: int = 10
+    selected_stores: List[str] = []
+    targeting_time: bool = False
+    targeting_geo: bool = False
+
 @api_router.post("/pricing/preview")
 async def preview_pricing(
-    country_id: str,
-    start_date: str,
-    end_date: str,
-    spot_length: int = 10,
-    selected_stores: List[str] = [],
-    targeting_time: bool = False,
-    targeting_geo: bool = False,
+    request: PricingPreviewRequest,
     user: dict = Depends(get_current_user)
 ):
     pricing = await calculate_line_item_pricing(
-        country_id, start_date, end_date, spot_length,
-        selected_stores, targeting_time, targeting_geo
+        request.country_id, request.start_date, request.end_date, request.spot_length,
+        request.selected_stores, request.targeting_time, request.targeting_geo
     )
     return pricing
 
