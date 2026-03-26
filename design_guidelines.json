@@ -1,0 +1,85 @@
+{
+  "theme": "light",
+  "archetype": "Swiss & High-Contrast",
+  "design_philosophy": "Objective, function-first, dense layout tailored for ad-tech data. High contrast ensures readability across dense tables and interactive maps. Flat surfaces with sharp 1px borders expose structure. Color is used strictly for function and emphasis.",
+  "colors": {
+    "background": "#FFFFFF",
+    "surface": "#F9FAFB",
+    "surface_hover": "#F3F4F6",
+    "border": "#E5E7EB",
+    "primary": "#DF0000",
+    "primary_hover": "#B30000",
+    "text_primary": "#0A0A0A",
+    "text_secondary": "#5E6470",
+    "accent_blue": "#0055FF",
+    "success": "#10B981",
+    "warning": "#F59E0B",
+    "danger": "#EF4444"
+  },
+  "typography": {
+    "font_family_headings": "Manrope",
+    "font_family_body": "IBM Plex Sans",
+    "heading_styles": {
+      "h1": "text-3xl md:text-4xl font-bold tracking-tight text-[#0A0A0A]",
+      "h2": "text-xl md:text-2xl font-bold tracking-tight text-[#0A0A0A]",
+      "h3": "text-lg md:text-xl font-semibold text-[#0A0A0A]",
+      "h4": "text-base md:text-lg font-medium text-[#0A0A0A]"
+    },
+    "body_styles": {
+      "base": "text-sm md:text-base leading-relaxed text-[#0A0A0A]",
+      "small": "text-xs md:text-sm text-[#5E6470]",
+      "label": "text-[10px] md:text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]"
+    }
+  },
+  "layout_and_spacing": {
+    "grid_system": "Control Room Grid",
+    "container": "max-w-[1600px] mx-auto px-4 md:px-8",
+    "spacing_scale": "Dense spacing for dashboard elements. Cards: p-4 or p-6. Sections: gap-6. Forms: gap-4.",
+    "surface_styles": {
+      "dashboard_card": "bg-white border border-[#E5E7EB] rounded-none md:rounded-sm shadow-sm",
+      "glassmorphism": "Not applicable in this theme. Stick to solid backgrounds.",
+      "header": "bg-white border-b border-[#E5E7EB] sticky top-0 z-50 px-4 h-16 flex items-center justify-between"
+    }
+  },
+  "components": {
+    "button": "Rounded-none or rounded-sm. High contrast. Primary uses #DF0000. Use h-9 or h-10 for dense layouts.",
+    "input": "Rounded-sm, border-[#E5E7EB], text-sm. Focus state: ring-2 ring-[#DF0000]/20 border-[#DF0000].",
+    "table": "Dense sizing (py-2 px-3). Striped or simple bottom borders. Sticky headers.",
+    "map": "Leaflet.js map must be integrated for store visualization. Use custom markers (red for selected, blue/gray for available).",
+    "charts": "Recharts. Use sharp colors: #DF0000, #0A0A0A, #0055FF, #E5E7EB. Minimalist axes, no grid backgrounds."
+  },
+  "motion_and_interactions": {
+    "hover_states": "Buttons and links must explicitly set hover:bg and hover:text. Table rows hover:bg-[#F9FAFB].",
+    "transitions": "transition-colors duration-150 ease-in-out for interactive elements.",
+    "loading": "Skeleton loaders matching the shape of data. Subtle pulse."
+  },
+  "accessibility_and_testing": {
+    "contrast": "Ensure text contrast against white/gray meets WCAG AA.",
+    "testing_attributes": "All interactive elements MUST include `data-testid` (e.g., `data-testid=\"campaign-submit-button\"`, `data-testid=\"store-map-marker\"`)."
+  },
+  "media": {
+    "icons": "lucide-react",
+    "image_urls": [
+      {
+        "url": "https://images.pexels.com/photos/7582940/pexels-photo-7582940.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "store_preview",
+        "description": "Saturn store night view, suitable for store details panel or login background."
+      },
+      {
+        "url": "https://images.pexels.com/photos/1486222/pexels-photo-1486222.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "billboard_preview",
+        "description": "Times Square DOOH advertising preview, suitable for empty states or campaign headers."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Core Logic Calculation must be strictly implemented: slots_per_loop = (loop_length_seconds * (ad_share_percentage / 100)) / spot_length.",
+    "playouts = slots_per_loop * hours * days * stores.",
+    "impressions = playouts * multiplier_value.",
+    "Pricing Calculation: base_cpm + time surcharge + geo surcharge. gross_price = (impressions / 1000) * cpm.",
+    "Availability rules: available_slots = total_slots - booked_slots - reserved_slots. Check logic before approving booking.",
+    "Use standard Shadcn components. Do not build custom selects or date pickers. Heavily customize styling to be sharp and dense.",
+    "Leaflet map is mandatory. Render stores with latitude/longitude.",
+    "Forecast Dashboard should use Recharts with strict, dense typography and the defined color palette."
+  ]
+}
