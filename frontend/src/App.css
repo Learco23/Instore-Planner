@@ -1,34 +1,143 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/* DOOH Planner App Styles */
+
+/* Leaflet Fix */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+/* Custom Marker Animation */
+.custom-marker {
+  transition: transform 0.2s ease;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+.custom-marker:hover {
+  transform: scale(1.1);
 }
 
-.App-link {
-    color: #61dafb;
+/* Dense Table Styles */
+.dense-table {
+  font-size: 14px;
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+.dense-table th {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  color: #5E6470;
+}
+
+.dense-table td {
+  padding: 8px 12px;
+}
+
+.dense-table tr:hover {
+  background-color: #F9FAFB;
+}
+
+/* Button Styles */
+.btn-primary {
+  background-color: #DF0000;
+  color: white;
+  transition: background-color 0.15s ease;
+}
+
+.btn-primary:hover {
+  background-color: #B30000;
+}
+
+/* Card Styles */
+.dashboard-card {
+  background: white;
+  border: 1px solid #E5E7EB;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.dashboard-card:hover {
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+}
+
+/* Label Style */
+.label-uppercase {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  color: #5E6470;
+}
+
+/* Skeleton Loader */
+.skeleton {
+  animation: skeleton-pulse 2s ease-in-out infinite;
+  background: linear-gradient(90deg, #E5E7EB 25%, #F3F4F6 50%, #E5E7EB 75%);
+  background-size: 200% 100%;
+}
+
+@keyframes skeleton-pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Focus Styles */
+input:focus,
+select:focus,
+button:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(223, 0, 0, 0.2);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F9FAFB;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #E5E7EB;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #D1D5DB;
+}
+
+/* Transition utilities */
+.transition-fast {
+  transition: all 0.15s ease;
+}
+
+.transition-normal {
+  transition: all 0.2s ease;
+}
+
+/* Chart Tooltip */
+.recharts-tooltip-wrapper {
+  z-index: 100;
+}
+
+/* File Drop Zone */
+.drop-zone-active {
+  border-color: #DF0000;
+  background-color: rgba(223, 0, 0, 0.05);
+}
+
+/* Heatmap Cell */
+.heatmap-cell {
+  transition: transform 0.15s ease;
+}
+
+.heatmap-cell:hover {
+  transform: scale(1.1);
+  z-index: 10;
 }

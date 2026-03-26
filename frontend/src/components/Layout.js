@@ -1,0 +1,124 @@
+import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { Button } from './ui/button';
+import { 
+  LayoutDashboard, 
+  Megaphone, 
+  MapPin, 
+  Settings, 
+  BarChart3, 
+  Upload,
+  LogOut,
+  Monitor,
+  User,
+  ChevronRight
+} from 'lucide-react';
+
+const Layout = ({ children }) => {
+  const { user, logout } = useAuth();
+  const location = useLocation();
+
+  const navigation = [
+    { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+    { name: 'Campaigns', href: '/campaigns', icon: Megaphone },
+    { name: 'Stores', href: '/stores', icon: MapPin },
+    { name: 'Forecast', href: '/forecast', icon: BarChart3 },
+    { name: 'Import Data', href: '/import', icon: Upload },
+    { name: 'Admin', href: '/admin', icon: Settings },
+  ];
+
+  const isActive = (href) => {
+    if (href === '/') return location.pathname === '/';
+    return location.pathname.startsWith(href);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F9FAFB]" data-testid="main-layout">
+      {/* Header */}
+      <header className="bg-white border-b border-[#E5E7EB] sticky top-0 z-50 h-16">
+        <div className="max-w-[1600px] mx-auto px-4 md:px-8 h-full flex items-center justify-between">
+          <div className="flex items-center gap-8">
+            <Link to="/" className="flex items-center gap-2">
+              <div className="w-8 h-8 bg-[#DF0000] rounded-sm flex items-center justify-center">
+                <Monitor className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-lg font-bold tracking-tight text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
+                DOOH Planner
+              </span>
+            </Link>
+            
+            <nav className="hidden md:flex items-center gap-1">
+              {navigation.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.name}
+                    to={item.href}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-sm text-sm font-medium transition-colors duration-150 ${
+                      active 
+                        ? 'bg-[#F9FAFB] text-[#DF0000]' 
+                        : 'text-[#5E6470] hover:text-[#0A0A0A] hover:bg-[#F9FAFB]'
+                    }`}
+                    data-testid={`nav-${item.name.toLowerCase().replace(' ', '-')}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {item.name}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex items-center gap-2 text-sm text-[#5E6470]">
+              <User className="w-4 h-4" />
+              <span>{user?.name}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              className="text-[#5E6470] hover:text-[#DF0000] hover:bg-[#F9FAFB] rounded-sm"
+              data-testid="logout-btn"
+            >
+              <LogOut className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Navigation */}
+      <nav className="md:hidden bg-white border-b border-[#E5E7EB] px-4 py-2 overflow-x-auto">
+        <div className="flex items-center gap-2">
+          {navigation.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.name}
+                to={item.href}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium whitespace-nowrap transition-colors ${
+                  active 
+                    ? 'bg-[#DF0000] text-white' 
+                    : 'text-[#5E6470] hover:bg-[#F9FAFB]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {item.name}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Page Content */}
+      <main className="max-w-[1600px] mx-auto px-4 md:px-8 py-6">
+        {children}
+      </main>
+    </div>
+  );
+};
+
+export default Layout;

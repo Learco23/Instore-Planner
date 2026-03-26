@@ -1,0 +1,265 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { getStatsOverview, getCampaigns, getCountries } from '../services/api';
+import { 
+  MapPin, 
+  Users, 
+  Megaphone, 
+  Globe2, 
+  TrendingUp,
+  Plus,
+  ArrowRight,
+  Eye
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+const DashboardPage = () => {
+  const [stats, setStats] = useState(null);
+  const [campaigns, setCampaigns] = useState([]);
+  const [countries, setCountries] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [statsRes, campaignsRes, countriesRes] = await Promise.all([
+        getStatsOverview(),
+        getCampaigns(),
+        getCountries()
+      ]);
+      setStats(statsRes.data);
+      setCampaigns(campaignsRes.data.slice(0, 5));
+      setCountries(countriesRes.data);
+    } catch (error) {
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const StatCard = ({ title, value, icon: Icon, color, suffix = '' }) => (
+    <Card className="border-[#E5E7EB] rounded-sm shadow-sm hover:shadow-md transition-shadow">
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">{title}</p>
+            <p className="text-2xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
+              {loading ? '-' : value?.toLocaleString()}{suffix}
+            </p>
+          </div>
+          <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${color}`}>
+            <Icon className="w-5 h-5" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-6" data-testid="dashboard-page">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
+            Dashboard
+          </h1>
+          <p className="text-sm text-[#5E6470] mt-1">Overview of your DOOH planning system</p>
+        </div>
+        <Link to="/campaigns/new">
+          <Button className="bg-[#DF0000] hover:bg-[#B30000] text-white rounded-sm h-9" data-testid="new-campaign-btn">
+            <Plus className="w-4 h-4 mr-2" />
+            New Campaign
+          </Button>
+        </Link>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard 
+          title="Countries" 
+          value={stats?.countries || 0} 
+          icon={Globe2} 
+          color="bg-[#0055FF]/10 text-[#0055FF]" 
+        />
+        <StatCard 
+          title="Stores" 
+          value={stats?.stores || 0} 
+          icon={MapPin} 
+          color="bg-[#10B981]/10 text-[#10B981]" 
+        />
+        <StatCard 
+          title="Customers" 
+          value={stats?.customers || 0} 
+          icon={Users} 
+          color="bg-[#F59E0B]/10 text-[#F59E0B]" 
+        />
+        <StatCard 
+          title="Campaigns" 
+          value={stats?.campaigns || 0} 
+          icon={Megaphone} 
+          color="bg-[#DF0000]/10 text-[#DF0000]" 
+        />
+      </div>
+
+      {/* Revenue Stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Total Impressions</p>
+                <p className="text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
+                  {loading ? '-' : (stats?.total_impressions || 0).toLocaleString()}
+                </p>
+                <p className="text-sm text-[#5E6470] mt-2">Across all campaigns</p>
+              </div>
+              <div className="w-12 h-12 rounded-sm bg-[#DF0000]/10 flex items-center justify-center">
+                <Eye className="w-6 h-6 text-[#DF0000]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Total Revenue</p>
+                <p className="text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
+                  €{loading ? '-' : (stats?.total_revenue || 0).toLocaleString()}
+                </p>
+                <p className="text-sm text-[#5E6470] mt-2">Gross media value</p>
+              </div>
+              <div className="w-12 h-12 rounded-sm bg-[#10B981]/10 flex items-center justify-center">
+                <TrendingUp className="w-6 h-6 text-[#10B981]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Campaigns & Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Recent Campaigns */}
+        <Card className="lg:col-span-2 border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>Recent Campaigns</CardTitle>
+              <Link to="/campaigns" className="text-sm text-[#DF0000] hover:underline flex items-center gap-1">
+                View all <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="space-y-3">
+                {[1,2,3].map(i => (
+                  <div key={i} className="h-16 bg-[#E5E7EB] rounded animate-pulse" />
+                ))}
+              </div>
+            ) : campaigns.length === 0 ? (
+              <div className="text-center py-8 text-[#5E6470]">
+                <Megaphone className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                <p>No campaigns yet</p>
+                <Link to="/campaigns/new">
+                  <Button className="mt-3 bg-[#DF0000] hover:bg-[#B30000] rounded-sm" size="sm">
+                    Create your first campaign
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {campaigns.map((campaign) => (
+                  <Link 
+                    key={campaign.id}
+                    to={`/campaigns/${campaign.id}`}
+                    className="block p-3 border border-[#E5E7EB] rounded-sm hover:bg-[#F9FAFB] transition-colors"
+                    data-testid={`campaign-row-${campaign.id}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-medium text-[#0A0A0A]">{campaign.name}</h4>
+                        <p className="text-xs text-[#5E6470] mt-0.5">
+                          {campaign.start_date} — {campaign.end_date}
+                        </p>
+                      </div>
+                      <span className={`text-xs px-2 py-1 rounded-sm font-medium ${
+                        campaign.status === 'active' 
+                          ? 'bg-[#10B981]/10 text-[#10B981]'
+                          : 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                      }`}>
+                        {campaign.status}
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Quick Actions */}
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>Quick Actions</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Link to="/campaigns/new" className="block">
+              <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
+                <Plus className="w-4 h-4 mr-2" />
+                Create Campaign
+              </Button>
+            </Link>
+            <Link to="/import" className="block">
+              <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
+                <MapPin className="w-4 h-4 mr-2" />
+                Import Stores
+              </Button>
+            </Link>
+            <Link to="/forecast" className="block">
+              <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
+                <TrendingUp className="w-4 h-4 mr-2" />
+                View Forecast
+              </Button>
+            </Link>
+            <Link to="/admin" className="block">
+              <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
+                <Globe2 className="w-4 h-4 mr-2" />
+                Manage Countries
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Countries Overview */}
+      {countries.length > 0 && (
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>Active Markets</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {countries.map((country) => (
+                <div 
+                  key={country.id}
+                  className="px-4 py-2 bg-[#F9FAFB] border border-[#E5E7EB] rounded-sm"
+                >
+                  <span className="font-medium text-[#0A0A0A]">{country.name}</span>
+                  <span className="ml-2 text-xs text-[#5E6470]">{country.code}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+export default DashboardPage;

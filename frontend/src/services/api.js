@@ -1,0 +1,133 @@
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+// Set default auth header if token exists
+const token = localStorage.getItem('dooh_token');
+if (token) {
+  axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+}
+
+// Countries
+export const getCountries = () => axios.get(`${API}/countries`);
+export const createCountry = (data) => axios.post(`${API}/countries`, data);
+export const deleteCountry = (id) => axios.delete(`${API}/countries/${id}`);
+
+// Stores
+export const getStores = (params) => axios.get(`${API}/stores`, { params });
+export const createStore = (data) => axios.post(`${API}/stores`, data);
+export const deleteStore = (id) => axios.delete(`${API}/stores/${id}`);
+
+// Customers
+export const getCustomers = () => axios.get(`${API}/customers`);
+export const createCustomer = (data) => axios.post(`${API}/customers`, data);
+export const deleteCustomer = (id) => axios.delete(`${API}/customers/${id}`);
+
+// Campaigns
+export const getCampaigns = (params) => axios.get(`${API}/campaigns`, { params });
+export const getCampaign = (id) => axios.get(`${API}/campaigns/${id}`);
+export const createCampaign = (data) => axios.post(`${API}/campaigns`, data);
+export const updateCampaign = (id, data) => axios.put(`${API}/campaigns/${id}`, data);
+export const deleteCampaign = (id) => axios.delete(`${API}/campaigns/${id}`);
+
+// Line Items
+export const getLineItems = (params) => axios.get(`${API}/line-items`, { params });
+export const getLineItem = (id) => axios.get(`${API}/line-items/${id}`);
+export const createLineItem = (data) => axios.post(`${API}/line-items`, data);
+export const updateLineItem = (id, data) => axios.put(`${API}/line-items/${id}`, data);
+export const deleteLineItem = (id) => axios.delete(`${API}/line-items/${id}`);
+
+// CPM Settings
+export const getCPMSettings = () => axios.get(`${API}/cpm-settings`);
+export const createCPMSettings = (data) => axios.post(`${API}/cpm-settings`, data);
+
+// Surcharges
+export const getSurcharges = (params) => axios.get(`${API}/surcharges`, { params });
+export const createSurcharge = (data) => axios.post(`${API}/surcharges`, data);
+export const updateSurcharge = (id, data) => axios.put(`${API}/surcharges/${id}`, data);
+export const deleteSurcharge = (id) => axios.delete(`${API}/surcharges/${id}`);
+
+// Season Rules
+export const getSeasonRules = (params) => axios.get(`${API}/season-rules`, { params });
+export const createSeasonRule = (data) => axios.post(`${API}/season-rules`, data);
+export const deleteSeasonRule = (id) => axios.delete(`${API}/season-rules/${id}`);
+
+// Loop Settings
+export const getLoopSettings = () => axios.get(`${API}/loop-settings`);
+export const createLoopSettings = (data) => axios.post(`${API}/loop-settings`, data);
+
+// Pricing Preview
+export const previewPricing = (data) => axios.post(`${API}/pricing/preview`, null, { params: data });
+
+// Forecast
+export const getForecastSummary = (params) => axios.get(`${API}/forecast/summary`, { params });
+export const getForecastTimeSeries = (params) => axios.get(`${API}/forecast/time-series`, { params });
+export const getForecastHeatmap = (params) => axios.get(`${API}/forecast/heatmap`, { params });
+export const getCountryComparison = () => axios.get(`${API}/forecast/country-comparison`);
+
+// Import
+export const importStores = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return axios.post(`${API}/import/stores`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+};
+
+export const importMultipliers = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return axios.post(`${API}/import/multipliers`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+};
+
+// Export
+export const exportCampaign = (campaignId) => 
+  axios.get(`${API}/export/campaign/${campaignId}`, { responseType: 'blob' });
+
+// Stats
+export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
+
+export default {
+  getCountries,
+  createCountry,
+  deleteCountry,
+  getStores,
+  createStore,
+  deleteStore,
+  getCustomers,
+  createCustomer,
+  deleteCustomer,
+  getCampaigns,
+  getCampaign,
+  createCampaign,
+  updateCampaign,
+  deleteCampaign,
+  getLineItems,
+  getLineItem,
+  createLineItem,
+  updateLineItem,
+  deleteLineItem,
+  getCPMSettings,
+  createCPMSettings,
+  getSurcharges,
+  createSurcharge,
+  updateSurcharge,
+  deleteSurcharge,
+  getSeasonRules,
+  createSeasonRule,
+  deleteSeasonRule,
+  getLoopSettings,
+  createLoopSettings,
+  previewPricing,
+  getForecastSummary,
+  getForecastTimeSeries,
+  getForecastHeatmap,
+  getCountryComparison,
+  importStores,
+  importMultipliers,
+  exportCampaign,
+  getStatsOverview
+};
