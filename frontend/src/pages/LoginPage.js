@@ -30,7 +30,12 @@ const LoginPage = () => {
         toast.success('Account created successfully!');
       }
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Authentication failed');
+      const errorMessage = error.response?.data?.detail || 'Authentication failed';
+      if (errorMessage.includes('already registered')) {
+        toast.error('Diese E-Mail ist bereits registriert. Bitte einloggen.');
+      } else {
+        toast.error(errorMessage);
+      }
     } finally {
       setLoading(false);
     }
