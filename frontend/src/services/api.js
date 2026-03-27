@@ -12,6 +12,9 @@ if (token) {
 export const login = (data) => axios.post(`${API}/auth/login`, data);
 export const register = (data) => axios.post(`${API}/auth/register`, data);
 export const getMe = () => axios.get(`${API}/auth/me`);
+export const requestPasswordReset = (email) => axios.post(`${API}/auth/password-reset/request`, { email });
+export const confirmPasswordReset = (token, new_password) => axios.post(`${API}/auth/password-reset/confirm`, { token, new_password });
+export const verifyResetToken = (token) => axios.get(`${API}/auth/password-reset/verify/${token}`);
 
 // Countries
 export const getCountries = () => axios.get(`${API}/countries`);

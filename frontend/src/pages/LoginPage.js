@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -146,7 +147,14 @@ const LoginPage = () => {
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="password" className="text-xs uppercase tracking-wide font-semibold text-[#5E6470]">Password</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password" className="text-xs uppercase tracking-wide font-semibold text-[#5E6470]">Password</Label>
+                  {isLogin && (
+                    <Link to="/password-reset" className="text-xs text-[#DF0000] hover:underline" data-testid="forgot-password-link">
+                      Passwort vergessen?
+                    </Link>
+                  )}
+                </div>
                 <Input
                   id="password"
                   type="password"

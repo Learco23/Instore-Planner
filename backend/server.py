@@ -358,6 +358,85 @@ async def login(credentials: UserLogin):
 async def get_me(user: dict = Depends(get_current_user)):
     return UserResponse(id=user["id"], email=user["email"], name=user["name"], created_at=user["created_at"])
 
+# Password Reset
+class PasswordResetRequest(BaseModel):
+    email: str
+
+class PasswordResetConfirm(BaseModel):
+    token: str
+    new_password: str
+
+@api_router.post("/auth/password-reset/request")
+async def request_password_reset(request: PasswordResetRequest):
+    """Request a password reset - generates a token"""
+    user = await db.users.find_one({"email": request.email}, {"_id": 0})
+    if not user:
+        # Don't reveal if email exists - always return success
+        return {"message": "Wenn die E-Mail existiert, wurde ein Reset-Link gesendet"}
+    
+    # Generate reset token (valid for 1 hour)
+    reset_token = str(uuid.uuid4())
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    
+    # Store token in database
+    await db.password_resets.delete_many({"email": request.email})  # Remove old tokens
+    await db.password_resets.insert_one({
+        "email": request.email,
+        "token": reset_token,
+        "expires_at": expires_at.isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    # In production, send email here. For now, return token for testing
+    # TODO: Integrate email service (SendGrid, etc.)
+    return {
+        "message": "Reset-Link wurde generiert",
+        "reset_token": reset_token,  # Remove this in production!
+        "expires_in": "1 hour"
+    }
+
+@api_router.post("/auth/password-reset/confirm")
+async def confirm_password_reset(request: PasswordResetConfirm):
+    """Confirm password reset with token"""
+    # Find token
+    reset_doc = await db.password_resets.find_one({"token": request.token})
+    if not reset_doc:
+        raise HTTPException(status_code=400, detail="Ungültiger oder abgelaufener Token")
+    
+    # Check expiration
+    expires_at = datetime.fromisoformat(reset_doc["expires_at"].replace('Z', '+00:00') if 'Z' in reset_doc["expires_at"] else reset_doc["expires_at"])
+    if datetime.now(timezone.utc) > expires_at:
+        await db.password_resets.delete_one({"token": request.token})
+        raise HTTPException(status_code=400, detail="Token ist abgelaufen")
+    
+    # Update password
+    new_hash = hash_password(request.new_password)
+    result = await db.users.update_one(
+        {"email": reset_doc["email"]},
+        {"$set": {"password_hash": new_hash}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=400, detail="Benutzer nicht gefunden")
+    
+    # Delete used token
+    await db.password_resets.delete_one({"token": request.token})
+    
+    return {"message": "Passwort wurde erfolgreich geändert"}
+
+@api_router.get("/auth/password-reset/verify/{token}")
+async def verify_reset_token(token: str):
+    """Verify if a reset token is valid"""
+    reset_doc = await db.password_resets.find_one({"token": token})
+    if not reset_doc:
+        raise HTTPException(status_code=400, detail="Ungültiger Token")
+    
+    expires_at = datetime.fromisoformat(reset_doc["expires_at"].replace('Z', '+00:00') if 'Z' in reset_doc["expires_at"] else reset_doc["expires_at"])
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(status_code=400, detail="Token ist abgelaufen")
+    
+    return {"valid": True, "email": reset_doc["email"]}
+
 # ============== COUNTRIES ==============
 
 @api_router.post("/countries", response_model=CountryResponse)
