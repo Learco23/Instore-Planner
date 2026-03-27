@@ -10,6 +10,7 @@ import StoresPage from './pages/StoresPage';
 import AdminPage from './pages/AdminPage';
 import ForecastPage from './pages/ForecastPage';
 import ImportPage from './pages/ImportPage';
+import InventoryManagementPage from './pages/InventoryManagementPage';
 import Layout from './components/Layout';
 import './App.css';
 
@@ -49,6 +50,7 @@ const AppRoutes = () => {
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPage /></Layout></ProtectedRoute>} />
       <Route path="/forecast" element={<ProtectedRoute><Layout><ForecastPage /></Layout></ProtectedRoute>} />
       <Route path="/import" element={<ProtectedRoute><Layout><ImportPage /></Layout></ProtectedRoute>} />
+      <Route path="/inventory" element={<ProtectedRoute><Layout><InventoryManagementPage /></Layout></ProtectedRoute>} />
     </Routes>
   );
 };

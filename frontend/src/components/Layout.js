@@ -12,7 +12,8 @@ import {
   LogOut,
   Monitor,
   User,
-  ChevronRight
+  ChevronRight,
+  Database
 } from 'lucide-react';
 
 const Layout = ({ children }) => {
@@ -24,8 +25,9 @@ const Layout = ({ children }) => {
     { name: 'Campaigns', href: '/campaigns', icon: Megaphone },
     { name: 'Stores', href: '/stores', icon: MapPin },
     { name: 'Forecast', href: '/forecast', icon: BarChart3 },
-    { name: 'Import Data', href: '/import', icon: Upload },
+    { name: 'Import', href: '/import', icon: Upload },
     { name: 'Admin', href: '/admin', icon: Settings },
+    { name: 'Inventory', href: '/inventory', icon: Database },
   ];
 
   const isActive = (href) => {
@@ -44,7 +46,7 @@ const Layout = ({ children }) => {
                 <Monitor className="w-5 h-5 text-white" />
               </div>
               <span className="text-lg font-bold tracking-tight text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-                DOOH Planner
+                MMS Store Activator
               </span>
             </Link>
             

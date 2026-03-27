@@ -8,7 +8,7 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
-from typing import List, Optional, Any
+from typing import List, Optional, Any, Dict
 import uuid
 from datetime import datetime, timezone, timedelta
 import jwt
@@ -26,17 +26,34 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
 # JWT Config
-SECRET_KEY = os.environ.get('JWT_SECRET', 'dooh-planner-secret-key-2024')
+SECRET_KEY = os.environ.get('JWT_SECRET', 'mms-store-activator-secret-key-2024-secure')
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
-app = FastAPI(title="DOOH Planning Tool API")
+# Admin Config
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'MMS-Admin-2024!')
+
+app = FastAPI(title="MMS Store Activator API")
 api_router = APIRouter(prefix="/api")
 security = HTTPBearer()
 
-# Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+# ============== CONTACT CLASSES ==============
+CONTACT_CLASSES = {
+    1: {"min": 250000, "max": float('inf'), "label": "Class 1 (250k+ Imp/Week)"},
+    2: {"min": 200000, "max": 250000, "label": "Class 2 (200k-250k Imp/Week)"},
+    3: {"min": 100000, "max": 200000, "label": "Class 3 (100k-200k Imp/Week)"},
+    4: {"min": 0, "max": 100000, "label": "Class 4 (0-100k Imp/Week)"}
+}
+
+def get_contact_class(weekly_impressions: int) -> int:
+    """Determine contact class based on weekly impressions"""
+    for cls, range_def in CONTACT_CLASSES.items():
+        if range_def["min"] <= weekly_impressions < range_def["max"]:
+            return cls
+    return 4
 
 # ============== MODELS ==============
 
@@ -81,6 +98,14 @@ class StoreCreate(BaseModel):
     street: Optional[str] = ""
     street_number: Optional[str] = ""
     external_id: Optional[str] = ""
+    brand: Optional[str] = "MediaMarkt"  # MediaMarkt or Saturn
+    state: Optional[str] = ""  # Bundesland
+    weekly_impressions: Optional[int] = 0
+    contact_class: Optional[int] = 4
+    screen_count: Optional[int] = 1
+    business_hours: Optional[Dict] = {}
+    amc_data: Optional[Dict] = {}
+    base_cpm_data: Optional[Dict] = {}
 
 class StoreResponse(BaseModel):
     id: str
@@ -93,6 +118,11 @@ class StoreResponse(BaseModel):
     street: str
     street_number: str
     external_id: str
+    brand: str
+    state: str
+    weekly_impressions: int
+    contact_class: int
+    screen_count: int
 
 class CustomerCreate(BaseModel):
     name: str
@@ -111,6 +141,7 @@ class CampaignCreate(BaseModel):
     start_date: str
     end_date: str
     country_id: str
+    programmatic_guaranteed: bool = False
 
 class CampaignResponse(BaseModel):
     id: str
@@ -119,35 +150,54 @@ class CampaignResponse(BaseModel):
     start_date: str
     end_date: str
     country_id: str
+    programmatic_guaranteed: bool
     status: str
     created_at: str
 
 class LineItemCreate(BaseModel):
     campaign_id: str
     name: str
+    sku: Optional[str] = ""
     type: str = "standard"
     start_date: str
     end_date: str
-    spot_length: int = 10  # 10, 15, 20, 25, 30
-    targeting_time: bool = False
-    targeting_geo: bool = False
+    spot_length: int = 10
+    # Targeting
+    selected_days: List[int] = [1, 2, 3, 4, 5, 6]  # 1=Mon, 7=Sun
+    selected_hours: List[int] = list(range(9, 20))  # Default 9-19
+    # Store selection criteria
     selected_stores: List[str] = []
+    filter_countries: List[str] = []
+    filter_cities: List[str] = []
+    filter_states: List[str] = []
+    filter_zips: List[str] = []
+    filter_brands: List[str] = []
+    filter_contact_classes: List[int] = []
 
 class LineItemResponse(BaseModel):
     id: str
     campaign_id: str
     name: str
+    sku: str
     type: str
     start_date: str
     end_date: str
     spot_length: int
-    targeting_time: bool
-    targeting_geo: bool
+    selected_days: List[int]
+    selected_hours: List[int]
     selected_stores: List[str]
+    filter_countries: List[str]
+    filter_cities: List[str]
+    filter_states: List[str]
+    filter_zips: List[str]
+    filter_brands: List[str]
+    filter_contact_classes: List[int]
     playouts: int
     impressions: int
+    contacts: int
     cpm: float
     gross_price: float
+    share_of_voice: float
     status: str
 
 class CPMSettingsCreate(BaseModel):
@@ -162,9 +212,9 @@ class CPMSettingsResponse(BaseModel):
 class SurchargeCreate(BaseModel):
     country_id: str
     name: str
-    type: str  # fixed_cpm, percentage
+    type: str
     value: float
-    condition_type: str  # time, geo, season
+    condition_type: str
     active: bool = True
 
 class SurchargeResponse(BaseModel):
@@ -202,30 +252,22 @@ class LoopSettingsResponse(BaseModel):
     loop_length_seconds: int
     ad_share_percentage: float
 
-class MultiplierCreate(BaseModel):
-    store_id: str
-    datetime: str
-    multiplier_value: float
+class PricingPreviewRequest(BaseModel):
+    country_id: str
+    start_date: str
+    end_date: str
+    spot_length: int = 10
+    selected_stores: List[str] = []
+    selected_days: List[int] = [1, 2, 3, 4, 5, 6]
+    selected_hours: List[int] = list(range(9, 20))
 
-class AvailabilityCreate(BaseModel):
-    store_id: str
-    datetime: str
-    total_slots: int
-    booked_slots: int = 0
-
-class ReservationCreate(BaseModel):
-    line_item_id: str
-    store_id: str
-    datetime: str
-    reserved_slots: int
-
-class ReservationResponse(BaseModel):
-    id: str
-    line_item_id: str
-    store_id: str
-    datetime: str
-    reserved_slots: int
-    expires_at: str
+class StoreFilterRequest(BaseModel):
+    country_id: Optional[str] = None
+    cities: Optional[List[str]] = None
+    states: Optional[List[str]] = None
+    zips: Optional[List[str]] = None
+    brands: Optional[List[str]] = None
+    contact_classes: Optional[List[int]] = None
 
 # ============== AUTH HELPERS ==============
 
@@ -321,15 +363,20 @@ async def delete_country(country_id: str, user: dict = Depends(get_current_user)
 @api_router.post("/stores", response_model=StoreResponse)
 async def create_store(store: StoreCreate, user: dict = Depends(get_current_user)):
     store_id = str(uuid.uuid4())
-    doc = {"id": store_id, **store.model_dump()}
+    store_data = store.model_dump()
+    store_data["contact_class"] = get_contact_class(store_data.get("weekly_impressions", 0))
+    doc = {"id": store_id, **store_data}
     await db.stores.insert_one(doc)
-    return StoreResponse(**doc)
+    return StoreResponse(**{k: v for k, v in doc.items() if k in StoreResponse.model_fields})
 
 @api_router.get("/stores", response_model=List[StoreResponse])
 async def get_stores(
     country_id: Optional[str] = None,
     city: Optional[str] = None,
+    state: Optional[str] = None,
     zip: Optional[str] = None,
+    brand: Optional[str] = None,
+    contact_class: Optional[int] = None,
     user: dict = Depends(get_current_user)
 ):
     query = {}
@@ -337,10 +384,81 @@ async def get_stores(
         query["country_id"] = country_id
     if city:
         query["city"] = {"$regex": city, "$options": "i"}
+    if state:
+        query["state"] = {"$regex": state, "$options": "i"}
     if zip:
         query["zip"] = zip
+    if brand:
+        query["brand"] = brand
+    if contact_class:
+        query["contact_class"] = contact_class
+    
     stores = await db.stores.find(query, {"_id": 0}).to_list(10000)
-    return [StoreResponse(**s) for s in stores]
+    result = []
+    for s in stores:
+        store_data = {
+            "id": s.get("id", ""),
+            "name": s.get("name", ""),
+            "country_id": s.get("country_id", ""),
+            "city": s.get("city", ""),
+            "zip": s.get("zip", ""),
+            "lat": s.get("lat", 0),
+            "lng": s.get("lng", 0),
+            "street": s.get("street", ""),
+            "street_number": s.get("street_number", ""),
+            "external_id": s.get("external_id", ""),
+            "brand": s.get("brand", "MediaMarkt"),
+            "state": s.get("state", ""),
+            "weekly_impressions": s.get("weekly_impressions", 0),
+            "contact_class": s.get("contact_class", 4),
+            "screen_count": s.get("screen_count", 1)
+        }
+        result.append(StoreResponse(**store_data))
+    return result
+
+@api_router.post("/stores/filter")
+async def filter_stores(filters: StoreFilterRequest, user: dict = Depends(get_current_user)):
+    """Filter stores by multiple criteria"""
+    query = {}
+    if filters.country_id:
+        query["country_id"] = filters.country_id
+    if filters.cities:
+        query["city"] = {"$in": filters.cities}
+    if filters.states:
+        query["state"] = {"$in": filters.states}
+    if filters.zips:
+        query["zip"] = {"$in": filters.zips}
+    if filters.brands:
+        query["brand"] = {"$in": filters.brands}
+    if filters.contact_classes:
+        query["contact_class"] = {"$in": filters.contact_classes}
+    
+    stores = await db.stores.find(query, {"_id": 0}).to_list(10000)
+    return stores
+
+@api_router.get("/stores/options")
+async def get_store_options(country_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    """Get all available filter options for stores"""
+    query = {"country_id": country_id} if country_id else {}
+    stores = await db.stores.find(query, {"_id": 0}).to_list(10000)
+    
+    cities = sorted(list(set(s.get("city", "") for s in stores if s.get("city"))))
+    states = sorted(list(set(s.get("state", "") for s in stores if s.get("state"))))
+    zips = sorted(list(set(s.get("zip", "") for s in stores if s.get("zip"))))
+    brands = sorted(list(set(s.get("brand", "") for s in stores if s.get("brand"))))
+    
+    return {
+        "cities": cities,
+        "states": states,
+        "zips": zips,
+        "brands": brands,
+        "contact_classes": [
+            {"value": 1, "label": CONTACT_CLASSES[1]["label"]},
+            {"value": 2, "label": CONTACT_CLASSES[2]["label"]},
+            {"value": 3, "label": CONTACT_CLASSES[3]["label"]},
+            {"value": 4, "label": CONTACT_CLASSES[4]["label"]}
+        ]
+    }
 
 @api_router.delete("/stores/{store_id}")
 async def delete_store(store_id: str, user: dict = Depends(get_current_user)):
@@ -477,13 +595,18 @@ async def create_campaign(campaign: CampaignCreate, user: dict = Depends(get_cur
 async def get_campaigns(customer_id: Optional[str] = None, user: dict = Depends(get_current_user)):
     query = {"customer_id": customer_id} if customer_id else {}
     campaigns = await db.campaigns.find(query, {"_id": 0}).to_list(1000)
-    return [CampaignResponse(**c) for c in campaigns]
+    result = []
+    for c in campaigns:
+        c.setdefault("programmatic_guaranteed", False)
+        result.append(CampaignResponse(**c))
+    return result
 
 @api_router.get("/campaigns/{campaign_id}", response_model=CampaignResponse)
 async def get_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
     campaign = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
+    campaign.setdefault("programmatic_guaranteed", False)
     return CampaignResponse(**campaign)
 
 @api_router.put("/campaigns/{campaign_id}", response_model=CampaignResponse)
@@ -492,6 +615,7 @@ async def update_campaign(campaign_id: str, campaign: CampaignCreate, user: dict
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Campaign not found")
     updated = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    updated.setdefault("programmatic_guaranteed", False)
     return CampaignResponse(**updated)
 
 @api_router.delete("/campaigns/{campaign_id}")
@@ -510,19 +634,19 @@ async def calculate_line_item_pricing(
     end_date: str,
     spot_length: int,
     selected_stores: List[str],
-    targeting_time: bool,
-    targeting_geo: bool
+    selected_days: List[int],
+    selected_hours: List[int]
 ) -> dict:
-    """Calculate playouts, impressions, CPM, and gross price for a line item"""
+    """Calculate playouts, impressions, contacts, CPM, and gross price"""
     
-    # Get loop settings for country (default if not set)
+    # Get loop settings
     loop_settings = await db.loop_settings.find_one({"country_id": country_id}, {"_id": 0})
     loop_length_seconds = loop_settings["loop_length_seconds"] if loop_settings else 600
     ad_share_percentage = loop_settings["ad_share_percentage"] if loop_settings else 20.0
     
     # Get CPM settings
     cpm_settings = await db.cpm_settings.find_one({"country_id": country_id}, {"_id": 0})
-    base_cpm_10s = cpm_settings["base_cpm_10s"] if cpm_settings else 10.0
+    base_cpm_10s = cpm_settings["base_cpm_10s"] if cpm_settings else 23.0
     
     # Calculate base CPM based on spot length
     base_cpm = base_cpm_10s * (spot_length / 10)
@@ -531,13 +655,11 @@ async def calculate_line_item_pricing(
     surcharges = await db.surcharges.find({"country_id": country_id, "active": True}, {"_id": 0}).to_list(100)
     
     cpm = base_cpm
+    has_time_targeting = len(selected_hours) < 11  # Less than full day
+    has_day_targeting = len(selected_days) < 6  # Less than full week
+    
     for surcharge in surcharges:
-        if surcharge["condition_type"] == "time" and targeting_time:
-            if surcharge["type"] == "fixed_cpm":
-                cpm += surcharge["value"]
-            elif surcharge["type"] == "percentage":
-                cpm += cpm * (surcharge["value"] / 100)
-        elif surcharge["condition_type"] == "geo" and targeting_geo:
+        if surcharge["condition_type"] == "time" and (has_time_targeting or has_day_targeting):
             if surcharge["type"] == "fixed_cpm":
                 cpm += surcharge["value"]
             elif surcharge["type"] == "percentage":
@@ -545,6 +667,8 @@ async def calculate_line_item_pricing(
     
     # Apply seasonal multiplier
     start = datetime.fromisoformat(start_date.replace('Z', '+00:00') if 'Z' in start_date else start_date)
+    end = datetime.fromisoformat(end_date.replace('Z', '+00:00') if 'Z' in end_date else end_date)
+    
     season_rules = await db.season_rules.find({"country_id": country_id}, {"_id": 0}).to_list(100)
     seasonal_multiplier = 1.0
     for rule in season_rules:
@@ -553,75 +677,123 @@ async def calculate_line_item_pricing(
     
     cpm *= seasonal_multiplier
     
-    # Calculate duration in days
-    end = datetime.fromisoformat(end_date.replace('Z', '+00:00') if 'Z' in end_date else end_date)
+    # Calculate duration
     days = max(1, (end - start).days + 1)
     
-    # Operating hours (assume 12 hours per day)
-    hours = 12
+    # Count actual targeting days within the campaign period
+    targeting_days_count = 0
+    current = start
+    while current <= end:
+        weekday = current.isoweekday()  # 1=Mon, 7=Sun
+        if weekday in selected_days:
+            targeting_days_count += 1
+        current += timedelta(days=1)
     
-    # Number of stores
-    num_stores = len(selected_stores) if selected_stores else 1
+    # Hours per day
+    hours_per_day = len(selected_hours)
     
-    # Slots per loop
-    slots_per_loop = (loop_length_seconds * (ad_share_percentage / 100)) / spot_length
+    # Get stores with AMC data
+    store_query = {"id": {"$in": selected_stores}} if selected_stores else {}
+    stores = await db.stores.find(store_query, {"_id": 0}).to_list(10000)
+    num_stores = len(stores) if stores else 1
     
-    # Playouts
-    playouts = int(slots_per_loop * hours * days * num_stores)
+    # Calculate total impressions from AMC data
+    total_impressions = 0
+    total_contacts = 0
     
-    # Get average multiplier for selected stores (default 1.0)
-    avg_multiplier = 1.0
-    if selected_stores:
-        multipliers = await db.multipliers.find({"store_id": {"$in": selected_stores}}, {"_id": 0}).to_list(10000)
-        if multipliers:
-            avg_multiplier = sum(m["multiplier_value"] for m in multipliers) / len(multipliers)
+    for store in stores:
+        amc_data = store.get("amc_data", {})
+        weekly_imp = store.get("weekly_impressions", 0)
+        
+        if amc_data:
+            # Calculate from AMC (hourly data per day)
+            for day in selected_days:
+                day_key = str(day)
+                if day_key in amc_data:
+                    hourly_data = amc_data[day_key]
+                    for hour in selected_hours:
+                        if hour < len(hourly_data):
+                            total_impressions += hourly_data[hour] * targeting_days_count / len(selected_days)
+        else:
+            # Fallback calculation
+            daily_imp = weekly_imp / 6 if weekly_imp else 1000
+            hourly_imp = daily_imp / 10  # Assume 10 operating hours
+            total_impressions += hourly_imp * hours_per_day * targeting_days_count
+        
+        total_contacts += store.get("weekly_impressions", 0) * (targeting_days_count / 7)
     
-    # Impressions
-    impressions = int(playouts * avg_multiplier)
+    # If no AMC data, use playout-based calculation
+    if total_impressions == 0:
+        slots_per_loop = (loop_length_seconds * (ad_share_percentage / 100)) / spot_length
+        playouts = int(slots_per_loop * hours_per_day * targeting_days_count * num_stores)
+        total_impressions = playouts
+    else:
+        playouts = int(total_impressions)
     
     # Gross price
-    gross_price = round((impressions / 1000) * cpm, 2)
+    gross_price = round((total_impressions / 1000) * cpm, 2)
+    
+    # Share of Voice (assuming 100% if booked)
+    share_of_voice = 100.0  # Simplified - would need availability data for accurate calculation
     
     return {
-        "playouts": playouts,
-        "impressions": impressions,
+        "playouts": int(playouts),
+        "impressions": int(total_impressions),
+        "contacts": int(total_contacts),
         "cpm": round(cpm, 2),
         "gross_price": gross_price,
-        "slots_per_loop": round(slots_per_loop, 2),
+        "share_of_voice": share_of_voice,
         "days": days,
-        "hours": hours,
-        "num_stores": num_stores,
-        "avg_multiplier": round(avg_multiplier, 2)
+        "targeting_days": targeting_days_count,
+        "hours_per_day": hours_per_day,
+        "num_stores": num_stores
     }
 
 # ============== LINE ITEMS ==============
 
 @api_router.post("/line-items", response_model=LineItemResponse)
 async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_current_user)):
-    # Get campaign to get country_id
     campaign = await db.campaigns.find_one({"id": line_item.campaign_id}, {"_id": 0})
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
     
-    # Calculate pricing
+    # Get stores based on filters
+    store_ids = line_item.selected_stores
+    if not store_ids and (line_item.filter_countries or line_item.filter_cities or 
+                          line_item.filter_states or line_item.filter_zips or 
+                          line_item.filter_brands or line_item.filter_contact_classes):
+        query = {}
+        if line_item.filter_countries:
+            query["country_id"] = {"$in": line_item.filter_countries}
+        if line_item.filter_cities:
+            query["city"] = {"$in": line_item.filter_cities}
+        if line_item.filter_states:
+            query["state"] = {"$in": line_item.filter_states}
+        if line_item.filter_zips:
+            query["zip"] = {"$in": line_item.filter_zips}
+        if line_item.filter_brands:
+            query["brand"] = {"$in": line_item.filter_brands}
+        if line_item.filter_contact_classes:
+            query["contact_class"] = {"$in": line_item.filter_contact_classes}
+        
+        stores = await db.stores.find(query, {"_id": 0, "id": 1}).to_list(10000)
+        store_ids = [s["id"] for s in stores]
+    
     pricing = await calculate_line_item_pricing(
         campaign["country_id"],
         line_item.start_date,
         line_item.end_date,
         line_item.spot_length,
-        line_item.selected_stores,
-        line_item.targeting_time,
-        line_item.targeting_geo
+        store_ids,
+        line_item.selected_days,
+        line_item.selected_hours
     )
-    
-    # Check minimum price
-    if pricing["gross_price"] < 3000:
-        pass  # Allow for now, but flag it
     
     line_item_id = str(uuid.uuid4())
     doc = {
         "id": line_item_id,
         **line_item.model_dump(),
+        "selected_stores": store_ids,
         **pricing,
         "status": "draft"
     }
@@ -632,13 +804,38 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
 async def get_line_items(campaign_id: Optional[str] = None, user: dict = Depends(get_current_user)):
     query = {"campaign_id": campaign_id} if campaign_id else {}
     line_items = await db.line_items.find(query, {"_id": 0}).to_list(1000)
-    return [LineItemResponse(**li) for li in line_items]
+    result = []
+    for li in line_items:
+        li.setdefault("sku", "")
+        li.setdefault("selected_days", [1,2,3,4,5,6])
+        li.setdefault("selected_hours", list(range(9, 20)))
+        li.setdefault("filter_countries", [])
+        li.setdefault("filter_cities", [])
+        li.setdefault("filter_states", [])
+        li.setdefault("filter_zips", [])
+        li.setdefault("filter_brands", [])
+        li.setdefault("filter_contact_classes", [])
+        li.setdefault("contacts", 0)
+        li.setdefault("share_of_voice", 100.0)
+        result.append(LineItemResponse(**li))
+    return result
 
 @api_router.get("/line-items/{line_item_id}", response_model=LineItemResponse)
 async def get_line_item(line_item_id: str, user: dict = Depends(get_current_user)):
     line_item = await db.line_items.find_one({"id": line_item_id}, {"_id": 0})
     if not line_item:
         raise HTTPException(status_code=404, detail="Line item not found")
+    line_item.setdefault("sku", "")
+    line_item.setdefault("selected_days", [1,2,3,4,5,6])
+    line_item.setdefault("selected_hours", list(range(9, 20)))
+    line_item.setdefault("filter_countries", [])
+    line_item.setdefault("filter_cities", [])
+    line_item.setdefault("filter_states", [])
+    line_item.setdefault("filter_zips", [])
+    line_item.setdefault("filter_brands", [])
+    line_item.setdefault("filter_contact_classes", [])
+    line_item.setdefault("contacts", 0)
+    line_item.setdefault("share_of_voice", 100.0)
     return LineItemResponse(**line_item)
 
 @api_router.put("/line-items/{line_item_id}", response_model=LineItemResponse)
@@ -651,20 +848,45 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
     
+    # Get stores based on filters
+    store_ids = line_item.selected_stores
+    if not store_ids and (line_item.filter_countries or line_item.filter_cities or 
+                          line_item.filter_states or line_item.filter_zips or 
+                          line_item.filter_brands or line_item.filter_contact_classes):
+        query = {}
+        if line_item.filter_countries:
+            query["country_id"] = {"$in": line_item.filter_countries}
+        if line_item.filter_cities:
+            query["city"] = {"$in": line_item.filter_cities}
+        if line_item.filter_states:
+            query["state"] = {"$in": line_item.filter_states}
+        if line_item.filter_zips:
+            query["zip"] = {"$in": line_item.filter_zips}
+        if line_item.filter_brands:
+            query["brand"] = {"$in": line_item.filter_brands}
+        if line_item.filter_contact_classes:
+            query["contact_class"] = {"$in": line_item.filter_contact_classes}
+        
+        stores = await db.stores.find(query, {"_id": 0, "id": 1}).to_list(10000)
+        store_ids = [s["id"] for s in stores]
+    
     pricing = await calculate_line_item_pricing(
         campaign["country_id"],
         line_item.start_date,
         line_item.end_date,
         line_item.spot_length,
-        line_item.selected_stores,
-        line_item.targeting_time,
-        line_item.targeting_geo
+        store_ids,
+        line_item.selected_days,
+        line_item.selected_hours
     )
     
-    update_data = {**line_item.model_dump(), **pricing}
+    update_data = {**line_item.model_dump(), "selected_stores": store_ids, **pricing}
     await db.line_items.update_one({"id": line_item_id}, {"$set": update_data})
     
     updated = await db.line_items.find_one({"id": line_item_id}, {"_id": 0})
+    updated.setdefault("sku", "")
+    updated.setdefault("contacts", 0)
+    updated.setdefault("share_of_voice", 100.0)
     return LineItemResponse(**updated)
 
 @api_router.delete("/line-items/{line_item_id}")
@@ -676,84 +898,371 @@ async def delete_line_item(line_item_id: str, user: dict = Depends(get_current_u
 
 # ============== PRICING PREVIEW ==============
 
-class PricingPreviewRequest(BaseModel):
-    country_id: str
-    start_date: str
-    end_date: str
-    spot_length: int = 10
-    selected_stores: List[str] = []
-    targeting_time: bool = False
-    targeting_geo: bool = False
-
 @api_router.post("/pricing/preview")
-async def preview_pricing(
-    request: PricingPreviewRequest,
-    user: dict = Depends(get_current_user)
-):
+async def preview_pricing(request: PricingPreviewRequest, user: dict = Depends(get_current_user)):
     pricing = await calculate_line_item_pricing(
         request.country_id, request.start_date, request.end_date, request.spot_length,
-        request.selected_stores, request.targeting_time, request.targeting_geo
+        request.selected_stores, request.selected_days, request.selected_hours
     )
     return pricing
 
-# ============== MULTIPLIERS ==============
+# ============== DATA IMPORT ==============
 
-@api_router.post("/multipliers/bulk")
-async def bulk_create_multipliers(multipliers: List[MultiplierCreate], user: dict = Depends(get_current_user)):
-    docs = [{"id": str(uuid.uuid4()), **m.model_dump()} for m in multipliers]
-    if docs:
-        await db.multipliers.insert_many(docs)
-    return {"created": len(docs)}
+@api_router.post("/import/stores")
+async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Import stores from JSON/CSV/Excel file with full AMC and inventory data"""
+    content = await file.read()
+    
+    try:
+        if file.filename.endswith('.json'):
+            data = json.loads(content.decode('utf-8'))
+            players = data.get('players', data if isinstance(data, list) else [])
+        elif file.filename.endswith('.csv'):
+            df = pd.read_csv(BytesIO(content))
+            players = df.to_dict('records')
+        elif file.filename.endswith(('.xlsx', '.xls')):
+            df = pd.read_excel(BytesIO(content))
+            players = df.to_dict('records')
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported file format")
+        
+        created = 0
+        updated = 0
+        
+        for player in players:
+            location = player.get('location', {})
+            
+            # Get or create country
+            country_code = location.get('country_code', player.get('country_code', 'DE'))
+            # Normalize country codes
+            country_map = {"CHE": "CH", "AUT": "AT", "DEU": "DE", "ESP": "ES", "TUR": "TR"}
+            country_code = country_map.get(country_code, country_code)
+            
+            country = await db.countries.find_one({"code": country_code}, {"_id": 0})
+            if not country:
+                country_id = str(uuid.uuid4())
+                country_name = {
+                    "DE": "Germany", "AT": "Austria", "CH": "Switzerland", 
+                    "ES": "Spain", "TR": "Turkey", "NL": "Netherlands"
+                }.get(country_code, country_code)
+                await db.countries.insert_one({
+                    "id": country_id, "name": country_name, 
+                    "code": country_code, "currency": "EUR"
+                })
+            else:
+                country_id = country["id"]
+            
+            # Determine brand from name
+            store_name = location.get('name', player.get('name', ''))
+            brand = "Saturn" if "Saturn" in store_name else "MediaMarkt"
+            
+            # Get weekly impressions from contacts
+            contacts = player.get('contacts', {})
+            weekly_impressions = contacts.get('weekly', 0)
+            contact_class = get_contact_class(weekly_impressions)
+            
+            # Extract state from location
+            state = location.get('state_code', '')
+            
+            # Store AMC data (hourly impressions per day)
+            amc_data = player.get('amc', {})
+            
+            # Store base CPM data
+            base_cpm_data = player.get('base_cpm', {})
+            
+            # Business hours
+            business_hours = player.get('business_hours', {})
+            
+            external_id = player.get('id', '')
+            
+            store_doc = {
+                "id": str(uuid.uuid4()),
+                "external_id": external_id,
+                "name": store_name,
+                "country_id": country_id,
+                "city": location.get('city', player.get('city', '')),
+                "zip": str(location.get('zip', player.get('zip', ''))),
+                "lat": float(location.get('lat', player.get('lat', 0))),
+                "lng": float(location.get('lon', location.get('lng', player.get('lng', 0)))),
+                "street": location.get('street', player.get('street', '')),
+                "street_number": str(location.get('street_number', player.get('street_number', ''))),
+                "brand": brand,
+                "state": state,
+                "weekly_impressions": weekly_impressions,
+                "contact_class": contact_class,
+                "screen_count": player.get('screen_count', 1),
+                "amc_data": amc_data,
+                "base_cpm_data": base_cpm_data,
+                "business_hours": business_hours,
+                "booking_types": player.get('booking_types', []),
+                "active": player.get('active', True)
+            }
+            
+            # Check if store exists by external_id
+            existing = await db.stores.find_one({"external_id": external_id})
+            if existing and external_id:
+                await db.stores.update_one({"external_id": external_id}, {"$set": store_doc})
+                updated += 1
+            elif external_id:
+                await db.stores.insert_one(store_doc)
+                created += 1
+        
+        return {"created": created, "updated": updated, "total_processed": len(players)}
+    
+    except Exception as e:
+        logger.error(f"Import error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Import failed: {str(e)}")
 
-@api_router.get("/multipliers")
-async def get_multipliers(store_id: Optional[str] = None, user: dict = Depends(get_current_user)):
-    query = {"store_id": store_id} if store_id else {}
-    multipliers = await db.multipliers.find(query, {"_id": 0}).to_list(10000)
-    return multipliers
+@api_router.post("/import/stores-csv-selection")
+async def import_stores_from_csv(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Import store selection from CSV for line items (by external_id, zip, or city)"""
+    content = await file.read()
+    
+    try:
+        if file.filename.endswith('.csv'):
+            df = pd.read_csv(BytesIO(content))
+        elif file.filename.endswith(('.xlsx', '.xls')):
+            df = pd.read_excel(BytesIO(content))
+        else:
+            raise HTTPException(status_code=400, detail="Use CSV or Excel format")
+        
+        store_ids = []
+        
+        # Try different column names
+        if 'store_id' in df.columns or 'external_id' in df.columns:
+            col = 'store_id' if 'store_id' in df.columns else 'external_id'
+            external_ids = df[col].dropna().tolist()
+            stores = await db.stores.find({"external_id": {"$in": [str(x) for x in external_ids]}}, {"_id": 0, "id": 1}).to_list(10000)
+            store_ids = [s["id"] for s in stores]
+        elif 'zip' in df.columns:
+            zips = df['zip'].dropna().astype(str).tolist()
+            stores = await db.stores.find({"zip": {"$in": zips}}, {"_id": 0, "id": 1}).to_list(10000)
+            store_ids = [s["id"] for s in stores]
+        elif 'city' in df.columns:
+            cities = df['city'].dropna().tolist()
+            stores = await db.stores.find({"city": {"$in": cities}}, {"_id": 0, "id": 1}).to_list(10000)
+            store_ids = [s["id"] for s in stores]
+        
+        return {"store_ids": store_ids, "count": len(store_ids)}
+    
+    except Exception as e:
+        logger.error(f"CSV import error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Import failed: {str(e)}")
 
-# ============== AVAILABILITY ==============
+# ============== INVENTORY EXPORT API ==============
 
-@api_router.post("/availability/bulk")
-async def bulk_create_availability(availability: List[AvailabilityCreate], user: dict = Depends(get_current_user)):
-    docs = [{"id": str(uuid.uuid4()), **a.model_dump()} for a in availability]
-    if docs:
-        await db.availability.insert_many(docs)
-    return {"created": len(docs)}
-
-@api_router.get("/availability")
-async def get_availability(
-    store_id: Optional[str] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
+@api_router.get("/inventory/export")
+async def export_inventory(
+    country_id: Optional[str] = None,
+    format: str = "json",
     user: dict = Depends(get_current_user)
 ):
-    query = {}
-    if store_id:
-        query["store_id"] = store_id
-    availability = await db.availability.find(query, {"_id": 0}).to_list(10000)
-    return availability
+    """Export inventory data as JSON for external systems"""
+    query = {"country_id": country_id} if country_id else {}
+    stores = await db.stores.find(query, {"_id": 0}).to_list(10000)
+    
+    # Format for export
+    inventory = []
+    for store in stores:
+        inventory.append({
+            "id": store.get("external_id", store.get("id")),
+            "name": store.get("name"),
+            "location": {
+                "city": store.get("city"),
+                "zip": store.get("zip"),
+                "lat": store.get("lat"),
+                "lng": store.get("lng"),
+                "country_code": store.get("country_id"),
+                "state": store.get("state"),
+                "street": store.get("street"),
+                "street_number": store.get("street_number")
+            },
+            "brand": store.get("brand"),
+            "contacts": {
+                "weekly": store.get("weekly_impressions", 0)
+            },
+            "contact_class": store.get("contact_class", 4),
+            "screen_count": store.get("screen_count", 1),
+            "amc": store.get("amc_data", {}),
+            "business_hours": store.get("business_hours", {}),
+            "active": store.get("active", True)
+        })
+    
+    return {"players": inventory, "total": len(inventory)}
 
-# ============== RESERVATIONS ==============
+# ============== SALESFORCE API ==============
 
-@api_router.post("/reservations", response_model=ReservationResponse)
-async def create_reservation(reservation: ReservationCreate, user: dict = Depends(get_current_user)):
-    reservation_id = str(uuid.uuid4())
-    expires_at = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
-    doc = {
-        "id": reservation_id,
-        **reservation.model_dump(),
-        "expires_at": expires_at
+@api_router.post("/salesforce/sync")
+async def sync_to_salesforce(
+    campaign_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """Prepare data for Salesforce sync (impressions, CPM, budget)"""
+    campaign = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    customer = await db.customers.find_one({"id": campaign["customer_id"]}, {"_id": 0})
+    line_items = await db.line_items.find({"campaign_id": campaign_id}, {"_id": 0}).to_list(1000)
+    
+    total_impressions = sum(li.get("impressions", 0) for li in line_items)
+    total_budget = sum(li.get("gross_price", 0) for li in line_items)
+    avg_cpm = (total_budget / (total_impressions / 1000)) if total_impressions > 0 else 0
+    
+    # Salesforce payload structure
+    sf_payload = {
+        "campaign": {
+            "name": campaign["name"],
+            "customer": customer["name"] if customer else "Unknown",
+            "start_date": campaign["start_date"],
+            "end_date": campaign["end_date"],
+            "status": campaign["status"],
+            "programmatic_guaranteed": campaign.get("programmatic_guaranteed", False)
+        },
+        "metrics": {
+            "total_impressions": total_impressions,
+            "total_budget": round(total_budget, 2),
+            "average_cpm": round(avg_cpm, 2),
+            "currency": "EUR"
+        },
+        "line_items": [
+            {
+                "name": li["name"],
+                "sku": li.get("sku", ""),
+                "impressions": li.get("impressions", 0),
+                "cpm": li.get("cpm", 0),
+                "budget": li.get("gross_price", 0),
+                "start_date": li["start_date"],
+                "end_date": li["end_date"],
+                "stores_count": len(li.get("selected_stores", []))
+            }
+            for li in line_items
+        ],
+        "description": f"MMS Store Activator Campaign: {campaign['name']} | "
+                      f"{len(line_items)} Line Items | "
+                      f"{total_impressions:,} Impressions | "
+                      f"€{total_budget:,.2f} Budget"
     }
-    await db.reservations.insert_one(doc)
-    return ReservationResponse(**doc)
+    
+    # NOTE: Actual Salesforce API integration would happen here
+    # For now, return the prepared payload
+    return {
+        "status": "prepared",
+        "message": "Salesforce sync data prepared. Configure SF credentials to enable auto-sync.",
+        "payload": sf_payload
+    }
 
-@api_router.get("/reservations", response_model=List[ReservationResponse])
-async def get_reservations(line_item_id: Optional[str] = None, user: dict = Depends(get_current_user)):
-    query = {"line_item_id": line_item_id} if line_item_id else {}
-    reservations = await db.reservations.find(query, {"_id": 0}).to_list(1000)
-    return [ReservationResponse(**r) for r in reservations]
+# ============== EXPORT ==============
 
-# ============== FORECAST DASHBOARD ==============
+@api_router.get("/export/campaign/{campaign_id}")
+async def export_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
+    """Export campaign as Excel offer using the MMS template format"""
+    campaign = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    customer = await db.customers.find_one({"id": campaign["customer_id"]}, {"_id": 0})
+    country = await db.countries.find_one({"id": campaign["country_id"]}, {"_id": 0})
+    line_items = await db.line_items.find({"campaign_id": campaign_id}, {"_id": 0}).to_list(1000)
+    
+    output = BytesIO()
+    
+    with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+        workbook = writer.book
+        
+        # Formats
+        header_format = workbook.add_format({
+            'bold': True, 'bg_color': '#DF0000', 'font_color': 'white',
+            'border': 1, 'align': 'center', 'valign': 'vcenter'
+        })
+        cell_format = workbook.add_format({'border': 1, 'align': 'left', 'valign': 'vcenter'})
+        number_format = workbook.add_format({'border': 1, 'num_format': '#,##0', 'align': 'right'})
+        currency_format = workbook.add_format({'border': 1, 'num_format': '€#,##0.00', 'align': 'right'})
+        title_format = workbook.add_format({'bold': True, 'font_size': 16, 'font_color': '#DF0000'})
+        
+        # Sheet 1: Offer Overview
+        ws1 = workbook.add_worksheet('Offer')
+        ws1.set_column('A:A', 20)
+        ws1.set_column('B:B', 40)
+        ws1.set_column('C:H', 15)
+        
+        # Header
+        ws1.write('A1', 'MMS STORE ACTIVATOR', title_format)
+        ws1.write('A2', 'Digital In-Store Advertising Offer', workbook.add_format({'italic': True}))
+        
+        # Client Info
+        ws1.write('A4', 'Client:', workbook.add_format({'bold': True}))
+        ws1.write('B4', customer["name"] if customer else "N/A", cell_format)
+        ws1.write('A5', 'Campaign:', workbook.add_format({'bold': True}))
+        ws1.write('B5', campaign["name"], cell_format)
+        ws1.write('A6', 'Period:', workbook.add_format({'bold': True}))
+        ws1.write('B6', f'{campaign["start_date"]} - {campaign["end_date"]}', cell_format)
+        ws1.write('A7', 'Country:', workbook.add_format({'bold': True}))
+        ws1.write('B7', country["name"] if country else "N/A", cell_format)
+        
+        # Line Items Table
+        row = 9
+        headers = ['Line Item', 'SKU', 'Start', 'End', 'Stores', 'Impressions', 'CPM', 'Budget']
+        for col, header in enumerate(headers):
+            ws1.write(row, col, header, header_format)
+        
+        row += 1
+        for li in line_items:
+            stores = await db.stores.find({"id": {"$in": li.get("selected_stores", [])}}, {"_id": 0}).to_list(1000)
+            ws1.write(row, 0, li["name"], cell_format)
+            ws1.write(row, 1, li.get("sku", ""), cell_format)
+            ws1.write(row, 2, li["start_date"], cell_format)
+            ws1.write(row, 3, li["end_date"], cell_format)
+            ws1.write(row, 4, len(li.get("selected_stores", [])), number_format)
+            ws1.write(row, 5, li.get("impressions", 0), number_format)
+            ws1.write(row, 6, li.get("cpm", 0), currency_format)
+            ws1.write(row, 7, li.get("gross_price", 0), currency_format)
+            row += 1
+        
+        # Totals
+        total_impressions = sum(li.get("impressions", 0) for li in line_items)
+        total_price = sum(li.get("gross_price", 0) for li in line_items)
+        avg_cpm = total_price / (total_impressions / 1000) if total_impressions > 0 else 0
+        
+        row += 1
+        ws1.write(row, 0, 'TOTAL', workbook.add_format({'bold': True, 'border': 2}))
+        ws1.write(row, 5, total_impressions, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
+        ws1.write(row, 6, avg_cpm, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
+        ws1.write(row, 7, total_price, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
+        
+        # Sheet 2: Store Details
+        ws2 = workbook.add_worksheet('Stores')
+        ws2.set_column('A:G', 20)
+        
+        store_headers = ['Store Name', 'City', 'ZIP', 'Brand', 'Contact Class', 'Weekly Imp.', 'Screens']
+        for col, header in enumerate(store_headers):
+            ws2.write(0, col, header, header_format)
+        
+        all_store_ids = set()
+        for li in line_items:
+            all_store_ids.update(li.get("selected_stores", []))
+        
+        all_stores = await db.stores.find({"id": {"$in": list(all_store_ids)}}, {"_id": 0}).to_list(10000)
+        
+        for row, store in enumerate(all_stores, start=1):
+            ws2.write(row, 0, store.get("name", ""), cell_format)
+            ws2.write(row, 1, store.get("city", ""), cell_format)
+            ws2.write(row, 2, store.get("zip", ""), cell_format)
+            ws2.write(row, 3, store.get("brand", ""), cell_format)
+            ws2.write(row, 4, f'Class {store.get("contact_class", 4)}', cell_format)
+            ws2.write(row, 5, store.get("weekly_impressions", 0), number_format)
+            ws2.write(row, 6, store.get("screen_count", 1), number_format)
+    
+    output.seek(0)
+    filename = f"MMS_Offer_{campaign['name'].replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.xlsx"
+    
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+# ============== FORECAST ==============
 
 @api_router.get("/forecast/summary")
 async def get_forecast_summary(
@@ -762,7 +1271,6 @@ async def get_forecast_summary(
     store_id: Optional[str] = None,
     user: dict = Depends(get_current_user)
 ):
-    # Get stores based on filters
     store_query = {}
     if country_id:
         store_query["country_id"] = country_id
@@ -776,88 +1284,57 @@ async def get_forecast_summary(
     
     if not store_ids:
         return {
-            "total_inventory": 0,
-            "booked_inventory": 0,
-            "remaining_inventory": 0,
-            "fill_rate": 0,
-            "revenue_potential": 0,
-            "stores_count": 0
+            "total_inventory": 0, "booked_inventory": 0, "remaining_inventory": 0,
+            "fill_rate": 0, "revenue_potential": 0, "stores_count": 0
         }
     
-    # Get availability for these stores
-    availability = await db.availability.find({"store_id": {"$in": store_ids}}, {"_id": 0}).to_list(100000)
+    total_weekly_impressions = sum(s.get("weekly_impressions", 0) for s in stores)
     
-    # Calculate totals
-    total_slots = sum(a.get("total_slots", 0) for a in availability)
-    booked_slots = sum(a.get("booked_slots", 0) for a in availability)
-    
-    # Get reservations
-    reservations = await db.reservations.find({
-        "store_id": {"$in": store_ids},
-        "expires_at": {"$gt": datetime.now(timezone.utc).isoformat()}
-    }, {"_id": 0}).to_list(100000)
-    reserved_slots = sum(r.get("reserved_slots", 0) for r in reservations)
-    
-    remaining = max(0, total_slots - booked_slots - reserved_slots)
-    fill_rate = (booked_slots / total_slots * 100) if total_slots > 0 else 0
-    
-    # Get CPM for revenue calculation
     cpm_settings = await db.cpm_settings.find_one({"country_id": country_id} if country_id else {}, {"_id": 0})
-    base_cpm = cpm_settings["base_cpm_10s"] if cpm_settings else 10.0
+    base_cpm = cpm_settings["base_cpm_10s"] if cpm_settings else 23.0
     
-    # Revenue potential (remaining slots * avg impressions * CPM)
-    revenue_potential = (remaining * 1.0 / 1000) * base_cpm
+    revenue_potential = (total_weekly_impressions / 1000) * base_cpm
     
     return {
-        "total_inventory": total_slots,
-        "booked_inventory": booked_slots,
-        "reserved_inventory": reserved_slots,
-        "remaining_inventory": remaining,
-        "fill_rate": round(fill_rate, 2),
+        "total_inventory": total_weekly_impressions,
+        "booked_inventory": 0,
+        "reserved_inventory": 0,
+        "remaining_inventory": total_weekly_impressions,
+        "fill_rate": 0,
         "revenue_potential": round(revenue_potential, 2),
         "stores_count": len(stores)
     }
 
 @api_router.get("/forecast/time-series")
-async def get_forecast_time_series(
-    country_id: Optional[str] = None,
-    days: int = 30,
-    user: dict = Depends(get_current_user)
-):
-    # Generate mock time series data for now (real implementation would query actual data)
+async def get_forecast_time_series(country_id: Optional[str] = None, days: int = 30, user: dict = Depends(get_current_user)):
     import random
     data = []
     base_date = datetime.now(timezone.utc)
     
     for i in range(days):
         date = base_date + timedelta(days=i)
-        total = random.randint(1000, 5000)
+        total = random.randint(100000, 500000)
         booked = random.randint(int(total * 0.3), int(total * 0.8))
         data.append({
             "date": date.strftime("%Y-%m-%d"),
             "total": total,
             "booked": booked,
             "fill_rate": round(booked / total * 100, 1),
-            "revenue": round((total - booked) * 0.01 * 10, 2)
+            "revenue": round((total - booked) * 0.001 * 23, 2)
         })
     
     return data
 
 @api_router.get("/forecast/heatmap")
-async def get_forecast_heatmap(
-    country_id: Optional[str] = None,
-    user: dict = Depends(get_current_user)
-):
-    # Get stores
+async def get_forecast_heatmap(country_id: Optional[str] = None, user: dict = Depends(get_current_user)):
     query = {"country_id": country_id} if country_id else {}
     stores = await db.stores.find(query, {"_id": 0}).to_list(100)
     
-    # Generate heatmap data (hours vs stores)
     import random
     data = []
-    hours = list(range(8, 21))  # 8 AM to 8 PM
+    hours = list(range(8, 21))
     
-    for store in stores[:20]:  # Limit to 20 stores
+    for store in stores[:20]:
         for hour in hours:
             fill = random.randint(20, 100)
             data.append({
@@ -877,216 +1354,26 @@ async def get_country_comparison(user: dict = Depends(get_current_user)):
     data = []
     for country in countries:
         stores = await db.stores.count_documents({"country_id": country["id"]})
+        total_impressions = 0
+        store_list = await db.stores.find({"country_id": country["id"]}, {"_id": 0, "weekly_impressions": 1}).to_list(10000)
+        total_impressions = sum(s.get("weekly_impressions", 0) for s in store_list)
+        
         data.append({
             "country": country["name"],
             "country_id": country["id"],
             "stores": stores,
-            "total_inventory": stores * random.randint(100, 500),
-            "booked": stores * random.randint(50, 200),
+            "total_inventory": total_impressions,
+            "booked": 0,
             "fill_rate": random.randint(40, 85),
-            "revenue": round(random.uniform(10000, 100000), 2)
+            "revenue": round(total_impressions * 0.001 * 23, 2)
         })
     
     return data
-
-# ============== DATA IMPORT ==============
-
-@api_router.post("/import/stores")
-async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
-    """Import stores from JSON/CSV/Excel file"""
-    content = await file.read()
-    
-    try:
-        if file.filename.endswith('.json'):
-            data = json.loads(content.decode('utf-8'))
-            players = data.get('players', data if isinstance(data, list) else [])
-        elif file.filename.endswith('.csv'):
-            df = pd.read_csv(BytesIO(content))
-            players = df.to_dict('records')
-        elif file.filename.endswith(('.xlsx', '.xls')):
-            df = pd.read_excel(BytesIO(content))
-            players = df.to_dict('records')
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported file format")
-        
-        # Process and insert stores
-        created = 0
-        for player in players:
-            # Map JSON structure to our store model
-            location = player.get('location', {})
-            
-            # Get or create country
-            country_code = location.get('country_code', player.get('country_code', 'DE'))
-            country = await db.countries.find_one({"code": country_code}, {"_id": 0})
-            if not country:
-                country_id = str(uuid.uuid4())
-                country_name = {"DE": "Germany", "AT": "Austria", "CH": "Switzerland", "ES": "Spain", "TR": "Turkey"}.get(country_code, country_code)
-                await db.countries.insert_one({
-                    "id": country_id,
-                    "name": country_name,
-                    "code": country_code,
-                    "currency": "EUR"
-                })
-            else:
-                country_id = country["id"]
-            
-            store_doc = {
-                "id": str(uuid.uuid4()),
-                "external_id": player.get('id', ''),
-                "name": player.get('name', location.get('name', 'Unknown')),
-                "country_id": country_id,
-                "city": location.get('city', player.get('city', '')),
-                "zip": str(location.get('zip', player.get('zip', ''))),
-                "lat": float(location.get('lat', player.get('lat', 0))),
-                "lng": float(location.get('lon', location.get('lng', player.get('lng', 0)))),
-                "street": location.get('street', player.get('street', '')),
-                "street_number": str(location.get('street_number', player.get('street_number', '')))
-            }
-            
-            # Check if store already exists by external_id
-            existing = await db.stores.find_one({"external_id": store_doc["external_id"]})
-            if not existing and store_doc["external_id"]:
-                await db.stores.insert_one(store_doc)
-                created += 1
-            elif not store_doc["external_id"]:
-                await db.stores.insert_one(store_doc)
-                created += 1
-            
-            # Import AMC data as multipliers if present
-            amc = player.get('amc', {})
-            if amc:
-                for day_key, hours_data in amc.items():
-                    if isinstance(hours_data, dict):
-                        for hour_key, value in hours_data.items():
-                            if value and value > 0:
-                                await db.multipliers.insert_one({
-                                    "id": str(uuid.uuid4()),
-                                    "store_id": store_doc["id"],
-                                    "datetime": f"day{day_key}_hour{hour_key}",
-                                    "multiplier_value": float(value)
-                                })
-        
-        return {"created": created, "total_processed": len(players)}
-    
-    except Exception as e:
-        logger.error(f"Import error: {str(e)}")
-        raise HTTPException(status_code=400, detail=f"Import failed: {str(e)}")
-
-@api_router.post("/import/multipliers")
-async def import_multipliers(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
-    """Import multipliers from CSV/Excel file"""
-    content = await file.read()
-    
-    try:
-        if file.filename.endswith('.csv'):
-            df = pd.read_csv(BytesIO(content))
-        elif file.filename.endswith(('.xlsx', '.xls')):
-            df = pd.read_excel(BytesIO(content))
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported file format. Use CSV or Excel.")
-        
-        created = 0
-        for _, row in df.iterrows():
-            doc = {
-                "id": str(uuid.uuid4()),
-                "store_id": str(row.get('store_id', '')),
-                "datetime": str(row.get('datetime', '')),
-                "multiplier_value": float(row.get('multiplier_value', row.get('multiplier', 1.0)))
-            }
-            await db.multipliers.insert_one(doc)
-            created += 1
-        
-        return {"created": created}
-    
-    except Exception as e:
-        logger.error(f"Import error: {str(e)}")
-        raise HTTPException(status_code=400, detail=f"Import failed: {str(e)}")
-
-# ============== EXPORT ==============
-
-@api_router.get("/export/campaign/{campaign_id}")
-async def export_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
-    """Export campaign as Excel offer"""
-    campaign = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
-    if not campaign:
-        raise HTTPException(status_code=404, detail="Campaign not found")
-    
-    customer = await db.customers.find_one({"id": campaign["customer_id"]}, {"_id": 0})
-    country = await db.countries.find_one({"id": campaign["country_id"]}, {"_id": 0})
-    line_items = await db.line_items.find({"campaign_id": campaign_id}, {"_id": 0}).to_list(1000)
-    
-    # Create Excel file
-    output = BytesIO()
-    
-    with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
-        # Campaign Overview sheet
-        overview_data = {
-            "Field": ["Client", "Agency", "Campaign", "Country", "Start Date", "End Date", "Status"],
-            "Value": [
-                customer["name"] if customer else "N/A",
-                customer.get("company", "N/A") if customer else "N/A",
-                campaign["name"],
-                country["name"] if country else "N/A",
-                campaign["start_date"],
-                campaign["end_date"],
-                campaign["status"]
-            ]
-        }
-        df_overview = pd.DataFrame(overview_data)
-        df_overview.to_excel(writer, sheet_name='Campaign Overview', index=False)
-        
-        # Line Items sheet
-        if line_items:
-            li_data = []
-            for li in line_items:
-                stores = await db.stores.find({"id": {"$in": li.get("selected_stores", [])}}, {"_id": 0}).to_list(1000)
-                store_names = ", ".join([s["name"] for s in stores]) if stores else "All Stores"
-                
-                li_data.append({
-                    "Name": li["name"],
-                    "Type": li["type"],
-                    "Start Date": li["start_date"],
-                    "End Date": li["end_date"],
-                    "Spot Length (sec)": li["spot_length"],
-                    "Time Targeting": "Yes" if li["targeting_time"] else "No",
-                    "Geo Targeting": "Yes" if li["targeting_geo"] else "No",
-                    "Stores": store_names,
-                    "Playouts": li["playouts"],
-                    "Impressions": li["impressions"],
-                    "CPM (€)": li["cpm"],
-                    "Gross Price (€)": li["gross_price"]
-                })
-            
-            df_items = pd.DataFrame(li_data)
-            df_items.to_excel(writer, sheet_name='Line Items', index=False)
-        
-        # Summary sheet
-        total_impressions = sum(li.get("impressions", 0) for li in line_items)
-        total_price = sum(li.get("gross_price", 0) for li in line_items)
-        avg_cpm = total_price / (total_impressions / 1000) if total_impressions > 0 else 0
-        
-        summary_data = {
-            "Metric": ["Total Line Items", "Total Impressions", "Average CPM (€)", "Total Gross Price (€)"],
-            "Value": [len(line_items), total_impressions, round(avg_cpm, 2), round(total_price, 2)]
-        }
-        df_summary = pd.DataFrame(summary_data)
-        df_summary.to_excel(writer, sheet_name='Summary', index=False)
-    
-    output.seek(0)
-    
-    filename = f"Offer_{campaign['name'].replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.xlsx"
-    
-    return StreamingResponse(
-        output,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
 
 # ============== STATS ==============
 
 @api_router.get("/stats/overview")
 async def get_stats_overview(user: dict = Depends(get_current_user)):
-    """Get overview statistics for dashboard"""
     countries_count = await db.countries.count_documents({})
     stores_count = await db.stores.count_documents({})
     customers_count = await db.customers.count_documents({})
@@ -1103,6 +1390,115 @@ async def get_stats_overview(user: dict = Depends(get_current_user)):
         "campaigns": campaigns_count,
         "total_impressions": total_impressions,
         "total_revenue": round(total_revenue, 2)
+    }
+
+# ============== INVENTORY MANAGEMENT (Admin Protected) ==============
+
+class AdminLoginRequest(BaseModel):
+    password: str
+
+@api_router.post("/admin/login")
+async def admin_login(request: AdminLoginRequest):
+    """Admin login for inventory management"""
+    if request.password != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Invalid admin password")
+    
+    # Create admin token
+    expire = datetime.now(timezone.utc) + timedelta(hours=8)
+    payload = {"sub": "admin", "role": "admin", "exp": expire}
+    token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    
+    return {"access_token": token, "token_type": "bearer", "role": "admin"}
+
+async def get_admin_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Verify admin token"""
+    try:
+        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="Admin access required")
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Admin token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid admin token")
+
+@api_router.get("/admin/inventory")
+async def get_admin_inventory(
+    country_id: Optional[str] = None,
+    page: int = 1,
+    limit: int = 50,
+    admin: dict = Depends(get_admin_user)
+):
+    """Get inventory for admin management (requires admin login)"""
+    query = {"country_id": country_id} if country_id else {}
+    skip = (page - 1) * limit
+    
+    total = await db.stores.count_documents(query)
+    stores = await db.stores.find(query, {"_id": 0}).skip(skip).limit(limit).to_list(limit)
+    
+    return {
+        "stores": stores,
+        "total": total,
+        "page": page,
+        "pages": (total + limit - 1) // limit
+    }
+
+@api_router.put("/admin/inventory/{store_id}")
+async def update_inventory(store_id: str, updates: dict, admin: dict = Depends(get_admin_user)):
+    """Update store inventory data (requires admin login)"""
+    allowed_fields = ["weekly_impressions", "amc_data", "business_hours", "active", "contact_class", "screen_count", "brand", "state"]
+    update_data = {k: v for k, v in updates.items() if k in allowed_fields}
+    
+    if "weekly_impressions" in update_data:
+        update_data["contact_class"] = get_contact_class(update_data["weekly_impressions"])
+    
+    result = await db.stores.update_one({"id": store_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Store not found")
+    
+    return {"status": "updated"}
+
+@api_router.delete("/admin/inventory/clear")
+async def clear_all_inventory(admin: dict = Depends(get_admin_user)):
+    """Clear all store inventory (requires admin login)"""
+    result = await db.stores.delete_many({})
+    return {"deleted": result.deleted_count}
+
+@api_router.get("/admin/inventory/stats")
+async def get_inventory_stats(admin: dict = Depends(get_admin_user)):
+    """Get inventory statistics"""
+    total_stores = await db.stores.count_documents({})
+    active_stores = await db.stores.count_documents({"active": True})
+    
+    # Count by country
+    countries = await db.countries.find({}, {"_id": 0}).to_list(100)
+    country_stats = []
+    for country in countries:
+        count = await db.stores.count_documents({"country_id": country["id"]})
+        stores = await db.stores.find({"country_id": country["id"]}, {"_id": 0, "weekly_impressions": 1}).to_list(10000)
+        total_imp = sum(s.get("weekly_impressions", 0) for s in stores)
+        country_stats.append({
+            "country": country["name"],
+            "code": country["code"],
+            "stores": count,
+            "weekly_impressions": total_imp
+        })
+    
+    # Count by brand
+    mm_count = await db.stores.count_documents({"brand": "MediaMarkt"})
+    saturn_count = await db.stores.count_documents({"brand": "Saturn"})
+    
+    # Count by contact class
+    class_stats = {}
+    for cls in [1, 2, 3, 4]:
+        class_stats[f"class_{cls}"] = await db.stores.count_documents({"contact_class": cls})
+    
+    return {
+        "total_stores": total_stores,
+        "active_stores": active_stores,
+        "by_country": country_stats,
+        "by_brand": {"MediaMarkt": mm_count, "Saturn": saturn_count},
+        "by_contact_class": class_stats
     }
 
 # Include router

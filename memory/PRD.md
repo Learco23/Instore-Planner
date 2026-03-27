@@ -1,103 +1,47 @@
-# DOOH Planning Tool - Product Requirements Document
+# MMS Store Activator - PRD
 
 ## Original Problem Statement
-Build a DOOH (Digital Out-of-Home) Planning Tool with database tables, core logic calculations, dynamic pricing, availability & booking, geo filtering, UI components, forecast dashboard, data import/export functionality.
+Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
+- Campaign/LineItem management with SKU, targeting options
+- Store selection by multiple criteria (brand, contact class, state, city, zip)
+- Dynamic pricing with AMC data from JSON
+- Admin inventory management (password protected)
+- Excel export for offers
+- Salesforce API preparation
 
-## User Personas
-1. **Media Planners** - Create and manage advertising campaigns
-2. **Sales Teams** - Generate offers and pricing quotes for clients
-3. **Administrators** - Configure pricing, countries, surcharges, and system settings
+## Implemented Features (March 27, 2026)
 
-## Core Requirements (Static)
-- JWT-based authentication
-- Campaign management with line items
-- Dynamic pricing calculations (CPM-based)
-- Store management with geo coordinates
-- Leaflet map integration
-- Excel import/export functionality
-- Forecast dashboard with analytics
+### Core Features
+- ✅ JWT-based authentication
+- ✅ Campaign Builder with Programmatic Guaranteed flag
+- ✅ Line Items with SKU field
+- ✅ Day/Hour targeting (weekly basis)
+- ✅ Store filtering: City, State, Brand (MediaMarkt/Saturn), Contact Class
+- ✅ Contact Classes: Class 1 (250k+), Class 2 (200k-250k), Class 3 (100k-200k), Class 4 (0-100k)
+- ✅ CSV import for store selection
+- ✅ JSON inventory import with AMC data
+- ✅ Separate Admin login for Inventory Management
+- ✅ Excel offer export (MMS template format)
+- ✅ Salesforce API structure (prepared for later)
 
-## What's Been Implemented (March 26, 2026)
+### Admin Features
+- ✅ Password protected admin area (MMS-Admin-2024!)
+- ✅ Store inventory management
+- ✅ Edit store: brand, state, weekly impressions, screen count
+- ✅ Bulk import/delete operations
+- ✅ Country-wise statistics
 
-### Backend (FastAPI + MongoDB)
-- ✅ User authentication (register, login, JWT tokens)
-- ✅ Countries CRUD with currency support
-- ✅ Stores CRUD with geo data (lat/lng)
-- ✅ Customers CRUD
-- ✅ Campaigns CRUD with customer/country association
-- ✅ Line Items with pricing calculations
-- ✅ CPM Settings per country
-- ✅ Surcharges configuration (time, geo, seasonal)
-- ✅ Season Rules for multipliers
-- ✅ Loop Settings (loop length, ad share %)
-- ✅ Multipliers import
-- ✅ Availability tracking
-- ✅ Reservations management
-- ✅ Pricing calculation engine
-- ✅ Forecast summary API
-- ✅ Time series data API
-- ✅ Heatmap data API
-- ✅ Country comparison API
-- ✅ Store import (JSON/CSV/Excel)
-- ✅ Campaign export to Excel
-
-### Frontend (React + Tailwind + Shadcn)
-- ✅ Login/Register pages with JWT
-- ✅ Dashboard with stats overview
-- ✅ Campaigns list with filters
-- ✅ Campaign Builder with customer creation
-- ✅ Line Item editor with store selection
-- ✅ Stores page with Leaflet map
-- ✅ Admin Panel (Countries, CPM, Surcharges, Seasons, Loop Settings)
-- ✅ Forecast Dashboard with charts
-- ✅ Import page for stores/multipliers
-- ✅ Excel export functionality
-
-### Core Business Logic
-- ✅ slots_per_loop = (loop_length_seconds × ad_share_percentage) / spot_length
-- ✅ playouts = slots_per_loop × hours × days × stores
-- ✅ impressions = playouts × multiplier_value
-- ✅ base_cpm = base_cpm_10s × (spot_length / 10)
-- ✅ Targeting surcharges (time, geo)
-- ✅ Seasonal multipliers
-- ✅ gross_price = (impressions / 1000) × cpm
-
-## Prioritized Backlog
-
-### P0 (Critical - Done)
-- [x] Authentication system
-- [x] Campaign creation flow
-- [x] Pricing calculations
-- [x] Store management with map
-- [x] Admin settings panel
-
-### P1 (High Priority - Pending)
-- [ ] Minimum order value validation (€3,000 warning/block)
-- [ ] Reservation expiration (7-day auto-expire)
-- [ ] Share of Voice = 1 constraint
-- [ ] Availability blocking during booking
-
-### P2 (Medium Priority)
-- [ ] Advanced time slot selection for time targeting
-- [ ] ZIP code radius filtering for geo targeting
-- [ ] Bulk operations for line items
-- [ ] Campaign status workflow (draft → active → completed)
-
-### P3 (Nice to Have)
-- [ ] User roles and permissions
-- [ ] Campaign templates
-- [ ] API rate limiting
-- [ ] Audit logs
-
-## Next Tasks
-1. Implement reservation expiration cron job
-2. Add availability validation before booking confirmation
-3. Enhance line item editor with real-time pricing preview
-4. Add time slot picker for time targeting
-5. Implement ZIP radius filtering for geo targeting
+### Pending
+- [ ] Salesforce integration (waiting for credentials)
+- [ ] Real-time availability sync
+- [ ] Share of Voice calculation per store/hour
 
 ## Technical Stack
-- **Backend**: FastAPI, Motor (async MongoDB), PyJWT, pandas, openpyxl
-- **Frontend**: React 19, TailwindCSS, Shadcn UI, Leaflet, Recharts
-- **Database**: MongoDB
-- **Auth**: JWT tokens (24-hour expiry)
+- Backend: FastAPI, MongoDB, JWT
+- Frontend: React, TailwindCSS, Shadcn UI, Leaflet, Recharts
+- Auth: User JWT + separate Admin JWT
+
+## Next Tasks
+1. Import MMS inventory JSON
+2. Configure CPM settings per country
+3. Test campaign creation with all targeting options

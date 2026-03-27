@@ -3,11 +3,15 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Set default auth header if token exists
-const token = localStorage.getItem('dooh_token');
+const token = localStorage.getItem('mms_token');
 if (token) {
   axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 }
+
+// Auth
+export const login = (data) => axios.post(`${API}/auth/login`, data);
+export const register = (data) => axios.post(`${API}/auth/register`, data);
+export const getMe = () => axios.get(`${API}/auth/me`);
 
 // Countries
 export const getCountries = () => axios.get(`${API}/countries`);
@@ -18,6 +22,8 @@ export const deleteCountry = (id) => axios.delete(`${API}/countries/${id}`);
 export const getStores = (params) => axios.get(`${API}/stores`, { params });
 export const createStore = (data) => axios.post(`${API}/stores`, data);
 export const deleteStore = (id) => axios.delete(`${API}/stores/${id}`);
+export const filterStores = (data) => axios.post(`${API}/stores/filter`, data);
+export const getStoreOptions = (params) => axios.get(`${API}/stores/options`, { params });
 
 // Customers
 export const getCustomers = () => axios.get(`${API}/customers`);
@@ -75,6 +81,14 @@ export const importStores = (file) => {
   });
 };
 
+export const importStoresCsvSelection = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return axios.post(`${API}/import/stores-csv-selection`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+};
+
 export const importMultipliers = (file) => {
   const formData = new FormData();
   formData.append('file', file);
@@ -87,47 +101,48 @@ export const importMultipliers = (file) => {
 export const exportCampaign = (campaignId) => 
   axios.get(`${API}/export/campaign/${campaignId}`, { responseType: 'blob' });
 
+export const exportInventory = (params) => 
+  axios.get(`${API}/inventory/export`, { params });
+
+// Salesforce
+export const syncToSalesforce = (campaignId) => 
+  axios.post(`${API}/salesforce/sync`, null, { params: { campaign_id: campaignId } });
+
+// Admin Login & Inventory
+export const adminLogin = (password) => axios.post(`${API}/admin/login`, { password });
+export const getAdminInventory = (params, token) => axios.get(`${API}/admin/inventory`, { 
+  params, 
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const updateInventory = (storeId, data, token) => axios.put(`${API}/admin/inventory/${storeId}`, data, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const clearInventory = (token) => axios.delete(`${API}/admin/inventory/clear`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const getInventoryStats = (token) => axios.get(`${API}/admin/inventory/stats`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+
 // Stats
 export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
 
 export default {
-  getCountries,
-  createCountry,
-  deleteCountry,
-  getStores,
-  createStore,
-  deleteStore,
-  getCustomers,
-  createCustomer,
-  deleteCustomer,
-  getCampaigns,
-  getCampaign,
-  createCampaign,
-  updateCampaign,
-  deleteCampaign,
-  getLineItems,
-  getLineItem,
-  createLineItem,
-  updateLineItem,
-  deleteLineItem,
-  getCPMSettings,
-  createCPMSettings,
-  getSurcharges,
-  createSurcharge,
-  updateSurcharge,
-  deleteSurcharge,
-  getSeasonRules,
-  createSeasonRule,
-  deleteSeasonRule,
-  getLoopSettings,
-  createLoopSettings,
+  login, register, getMe,
+  getCountries, createCountry, deleteCountry,
+  getStores, createStore, deleteStore, filterStores, getStoreOptions,
+  getCustomers, createCustomer, deleteCustomer,
+  getCampaigns, getCampaign, createCampaign, updateCampaign, deleteCampaign,
+  getLineItems, getLineItem, createLineItem, updateLineItem, deleteLineItem,
+  getCPMSettings, createCPMSettings,
+  getSurcharges, createSurcharge, updateSurcharge, deleteSurcharge,
+  getSeasonRules, createSeasonRule, deleteSeasonRule,
+  getLoopSettings, createLoopSettings,
   previewPricing,
-  getForecastSummary,
-  getForecastTimeSeries,
-  getForecastHeatmap,
-  getCountryComparison,
-  importStores,
-  importMultipliers,
-  exportCampaign,
+  getForecastSummary, getForecastTimeSeries, getForecastHeatmap, getCountryComparison,
+  importStores, importStoresCsvSelection,
+  exportCampaign, exportInventory,
+  syncToSalesforce,
+  getAdminInventory, updateInventory, clearInventory,
   getStatsOverview
 };
