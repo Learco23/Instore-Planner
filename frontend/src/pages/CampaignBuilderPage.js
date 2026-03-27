@@ -45,7 +45,9 @@ import {
   Upload,
   Filter,
   CheckSquare,
-  Send
+  Send,
+  Search,
+  X
 } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 
@@ -119,6 +121,9 @@ const CampaignBuilderPage = () => {
   // All stores from all countries for line item selection
   const [allStores, setAllStores] = useState([]);
   const [allStoreOptions, setAllStoreOptions] = useState({ cities: [], states: [], brands: [] });
+  
+  // Store search
+  const [storeSearchQuery, setStoreSearchQuery] = useState('');
 
   useEffect(() => {
     fetchInitialData();
@@ -299,6 +304,21 @@ const CampaignBuilderPage = () => {
       filtered = filtered.filter(s => lineItemForm.filter_contact_classes.includes(s.contact_class));
     }
     return filtered;
+  };
+
+  // Get stores filtered by search query (for display in list)
+  const getSearchedStores = () => {
+    const filtered = getFilteredStores();
+    if (!storeSearchQuery.trim()) return filtered;
+    
+    const query = storeSearchQuery.toLowerCase().trim();
+    return filtered.filter(store => 
+      store.name?.toLowerCase().includes(query) ||
+      store.city?.toLowerCase().includes(query) ||
+      store.state?.toLowerCase().includes(query) ||
+      store.zip?.toLowerCase().includes(query) ||
+      store.brand?.toLowerCase().includes(query)
+    );
   };
 
   const handleSaveLineItem = async () => {
@@ -1026,27 +1046,57 @@ const CampaignBuilderPage = () => {
             </div>
 
             {/* Store List with Checkboxes (always visible) */}
-            <div className="space-y-2 p-4 bg-white border border-[#E5E7EB] rounded-sm">
-              <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#0A0A0A]">
-                Stores auswählen ({lineItemForm.selected_stores.length} von {getFilteredStores().length} ausgewählt)
-              </Label>
+            <div className="space-y-3 p-4 bg-white border border-[#E5E7EB] rounded-sm">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#0A0A0A]">
+                  Stores auswählen ({lineItemForm.selected_stores.length} von {getFilteredStores().length} ausgewählt)
+                </Label>
+              </div>
+              
+              {/* Store Search */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5E6470]" />
+                <Input
+                  value={storeSearchQuery}
+                  onChange={(e) => setStoreSearchQuery(e.target.value)}
+                  placeholder="Store suchen (Name, Stadt, PLZ...)"
+                  className="pl-9 rounded-sm h-9 bg-[#F9FAFB] border-[#E5E7EB]"
+                  data-testid="store-search-input"
+                />
+                {storeSearchQuery && (
+                  <button 
+                    onClick={() => setStoreSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5E6470] hover:text-[#0A0A0A]"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              
+              {storeSearchQuery && (
+                <p className="text-xs text-[#5E6470]">
+                  {getSearchedStores().length} Treffer für "{storeSearchQuery}"
+                </p>
+              )}
               
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {/* Store Map */}
                 {getFilteredStores().length > 0 && (
                   <div className="h-[200px] border border-[#E5E7EB] rounded-sm overflow-hidden">
-                    <StoreMap stores={getFilteredStores()} selectedStores={lineItemForm.selected_stores} onStoreSelect={handleStoreSelection} />
+                    <StoreMap stores={getSearchedStores()} selectedStores={lineItemForm.selected_stores} onStoreSelect={handleStoreSelection} />
                   </div>
                 )}
                 
                 {/* Store Checkbox List */}
                 <div className="max-h-[200px] overflow-y-auto border border-[#E5E7EB] rounded-sm bg-white">
-                  {getFilteredStores().length === 0 ? (
+                  {getSearchedStores().length === 0 ? (
                     <div className="p-4 text-center text-sm text-[#5E6470]">
-                      Keine Stores gefunden. Bitte Land auswählen oder Filter anpassen.
+                      {storeSearchQuery 
+                        ? `Keine Stores gefunden für "${storeSearchQuery}"`
+                        : 'Keine Stores gefunden. Bitte Land auswählen oder Filter anpassen.'}
                     </div>
                   ) : (
-                    getFilteredStores().map((store) => (
+                    getSearchedStores().map((store) => (
                       <label key={store.id} className="flex items-center gap-2 p-2 hover:bg-[#F9FAFB] cursor-pointer border-b border-[#E5E7EB] last:border-0">
                         <input
                           type="checkbox"
