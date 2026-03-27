@@ -178,6 +178,10 @@ class LineItemCreate(BaseModel):
     # Discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
     discount_percent: float = 0.0  # First discount (e.g., 17% = 17.0)
     ae_percent: float = 0.0  # Agency discount on N/-/- (e.g., 15% = 15.0)
+    # Calculation mode: "auto" | "manual_playouts" | "target_budget"
+    calculation_mode: str = "auto"
+    manual_playouts: Optional[int] = None  # For manual_playouts mode
+    target_budget: Optional[float] = None  # For target_budget mode (in display currency)
 
 class LineItemResponse(BaseModel):
     id: str
@@ -207,6 +211,10 @@ class LineItemResponse(BaseModel):
     net_net_price: float  # N/N/- (after both discounts)
     share_of_voice: float
     status: str
+    # Calculation mode info
+    calculation_mode: str = "auto"
+    manual_playouts: Optional[int] = None
+    target_budget: Optional[float] = None
 
 class CPMSettingsCreate(BaseModel):
     country_id: str
@@ -1127,6 +1135,7 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         stores = await db.stores.find(query, {"_id": 0, "id": 1}).to_list(10000)
         store_ids = [s["id"] for s in stores]
     
+    # Get base pricing (auto-calculated)
     pricing = await calculate_line_item_pricing(
         campaign["country_id"],
         line_item.start_date,
@@ -1137,24 +1146,72 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         line_item.selected_hours
     )
     
+    cpm = pricing["cpm"]
+    auto_playouts = pricing["playouts"]
+    auto_impressions = pricing["impressions"]
+    
+    # Calculate AMC ratio (impressions per playout)
+    amc_ratio = auto_impressions / auto_playouts if auto_playouts > 0 else 1.0
+    
+    # Apply calculation mode
+    calculation_mode = line_item.calculation_mode or "auto"
+    
+    if calculation_mode == "manual_playouts" and line_item.manual_playouts:
+        # Option A: User sets playouts manually
+        playouts = line_item.manual_playouts
+        # Recalculate impressions using the same AMC ratio
+        impressions = int(playouts * amc_ratio)
+        # Recalculate gross price
+        gross_price = round((impressions / 1000) * cpm, 2)
+        
+    elif calculation_mode == "target_budget" and line_item.target_budget:
+        # Option B: User sets target budget
+        gross_price = line_item.target_budget
+        # Back-calculate impressions from budget and CPM
+        impressions = int((gross_price / cpm) * 1000) if cpm > 0 else 0
+        # Back-calculate playouts using AMC ratio
+        playouts = int(impressions / amc_ratio) if amc_ratio > 0 else 0
+        
+    else:
+        # Default: auto calculation
+        playouts = auto_playouts
+        impressions = auto_impressions
+        gross_price = pricing["gross_price"]
+    
     # Calculate discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
-    gross_price = pricing["gross_price"]
     discount_percent = line_item.discount_percent
     ae_percent = line_item.ae_percent
     
     net_price = round(gross_price * (1 - discount_percent / 100), 2)  # N/-/-
     net_net_price = round(net_price * (1 - ae_percent / 100), 2)  # N/N/-
     
+    # Recalculate SOV based on actual playouts
+    share_of_voice = pricing["share_of_voice"]
+    if calculation_mode != "auto" and auto_playouts > 0:
+        # Adjust SOV proportionally
+        share_of_voice = round((playouts / auto_playouts) * pricing["share_of_voice"], 1)
+    
     line_item_id = str(uuid.uuid4())
     doc = {
         "id": line_item_id,
         **line_item.model_dump(),
         "selected_stores": store_ids,
-        **pricing,
+        "playouts": playouts,
+        "impressions": impressions,
+        "cpm": cpm,
+        "gross_price": gross_price,
+        "share_of_voice": share_of_voice,
+        "days": pricing["days"],
+        "targeting_days": pricing["targeting_days"],
+        "hours_per_day": pricing["hours_per_day"],
+        "num_stores": pricing["num_stores"],
         "discount_percent": discount_percent,
         "net_price": net_price,
         "ae_percent": ae_percent,
         "net_net_price": net_net_price,
+        "calculation_mode": calculation_mode,
+        "manual_playouts": line_item.manual_playouts,
+        "target_budget": line_item.target_budget,
         "status": "draft"
     }
     await db.line_items.insert_one(doc)
@@ -1184,6 +1241,10 @@ async def get_line_items(campaign_id: Optional[str] = None, user: dict = Depends
         ae = li.get("ae_percent", 0)
         li.setdefault("net_price", round(gross * (1 - discount / 100), 2))
         li.setdefault("net_net_price", round(li["net_price"] * (1 - ae / 100), 2))
+        # Calculation mode defaults
+        li.setdefault("calculation_mode", "auto")
+        li.setdefault("manual_playouts", None)
+        li.setdefault("target_budget", None)
         # Remove old 'contacts' field if present
         li.pop("contacts", None)
         result.append(LineItemResponse(**li))
@@ -1212,6 +1273,10 @@ async def get_line_item(line_item_id: str, user: dict = Depends(get_current_user
     ae = line_item.get("ae_percent", 0)
     line_item.setdefault("net_price", round(gross * (1 - discount / 100), 2))
     line_item.setdefault("net_net_price", round(line_item["net_price"] * (1 - ae / 100), 2))
+    # Calculation mode defaults
+    line_item.setdefault("calculation_mode", "auto")
+    line_item.setdefault("manual_playouts", None)
+    line_item.setdefault("target_budget", None)
     line_item.pop("contacts", None)
     return LineItemResponse(**line_item)
 
@@ -1247,6 +1312,7 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         stores = await db.stores.find(query, {"_id": 0, "id": 1}).to_list(10000)
         store_ids = [s["id"] for s in stores]
     
+    # Get base pricing (auto-calculated)
     pricing = await calculate_line_item_pricing(
         campaign["country_id"],
         line_item.start_date,
@@ -1257,22 +1323,60 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         line_item.selected_hours
     )
     
-    # Calculate discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
-    gross_price = pricing["gross_price"]
+    cpm = pricing["cpm"]
+    auto_playouts = pricing["playouts"]
+    auto_impressions = pricing["impressions"]
+    
+    # Calculate AMC ratio (impressions per playout)
+    amc_ratio = auto_impressions / auto_playouts if auto_playouts > 0 else 1.0
+    
+    # Apply calculation mode
+    calculation_mode = line_item.calculation_mode or "auto"
+    
+    if calculation_mode == "manual_playouts" and line_item.manual_playouts:
+        playouts = line_item.manual_playouts
+        impressions = int(playouts * amc_ratio)
+        gross_price = round((impressions / 1000) * cpm, 2)
+    elif calculation_mode == "target_budget" and line_item.target_budget:
+        gross_price = line_item.target_budget
+        impressions = int((gross_price / cpm) * 1000) if cpm > 0 else 0
+        playouts = int(impressions / amc_ratio) if amc_ratio > 0 else 0
+    else:
+        playouts = auto_playouts
+        impressions = auto_impressions
+        gross_price = pricing["gross_price"]
+    
+    # Calculate discount structure
     discount_percent = line_item.discount_percent
     ae_percent = line_item.ae_percent
     
-    net_price = round(gross_price * (1 - discount_percent / 100), 2)  # N/-/-
-    net_net_price = round(net_price * (1 - ae_percent / 100), 2)  # N/N/-
+    net_price = round(gross_price * (1 - discount_percent / 100), 2)
+    net_net_price = round(net_price * (1 - ae_percent / 100), 2)
+    
+    # Recalculate SOV
+    share_of_voice = pricing["share_of_voice"]
+    if calculation_mode != "auto" and auto_playouts > 0:
+        share_of_voice = round((playouts / auto_playouts) * pricing["share_of_voice"], 1)
     
     update_data = {
         **line_item.model_dump(), 
-        "selected_stores": store_ids, 
-        **pricing,
+        "selected_stores": store_ids,
+        "playouts": playouts,
+        "impressions": impressions,
+        "cpm": cpm,
+        "gross_price": gross_price,
+        "share_of_voice": share_of_voice,
+        "days": pricing["days"],
+        "targeting_days": pricing["targeting_days"],
+        "hours_per_day": pricing["hours_per_day"],
+        "num_stores": pricing["num_stores"],
         "discount_percent": discount_percent,
         "net_price": net_price,
         "ae_percent": ae_percent,
-        "net_net_price": net_net_price
+        "net_net_price": net_net_price,
+        "calculation_mode": calculation_mode,
+        "manual_playouts": line_item.manual_playouts,
+        "target_budget": line_item.target_budget
     }
     await db.line_items.update_one({"id": line_item_id}, {"$set": update_data})
     
@@ -1283,6 +1387,9 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     updated.setdefault("ae_percent", 0.0)
     updated.setdefault("net_price", updated.get("gross_price", 0))
     updated.setdefault("net_net_price", updated.get("net_price", 0))
+    updated.setdefault("calculation_mode", "auto")
+    updated.setdefault("manual_playouts", None)
+    updated.setdefault("target_budget", None)
     updated.pop("contacts", None)
     return LineItemResponse(**updated)
 

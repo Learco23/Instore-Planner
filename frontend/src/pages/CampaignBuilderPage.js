@@ -118,7 +118,11 @@ const CampaignBuilderPage = () => {
     filter_contact_classes: [],
     // Discount structure
     discount_percent: 0,
-    ae_percent: 0
+    ae_percent: 0,
+    // Calculation mode: "auto" | "manual_playouts" | "target_budget"
+    calculation_mode: 'auto',
+    manual_playouts: null,
+    target_budget: null
   });
   
   // All stores from all countries for line item selection
@@ -390,7 +394,10 @@ const CampaignBuilderPage = () => {
       filter_brands: lineItem.filter_brands || [],
       filter_contact_classes: lineItem.filter_contact_classes || [],
       discount_percent: lineItem.discount_percent || 0,
-      ae_percent: lineItem.ae_percent || 0
+      ae_percent: lineItem.ae_percent || 0,
+      calculation_mode: lineItem.calculation_mode || 'auto',
+      manual_playouts: lineItem.manual_playouts || null,
+      target_budget: lineItem.target_budget || null
     });
     setShowLineItem(true);
   };
@@ -413,7 +420,10 @@ const CampaignBuilderPage = () => {
       filter_brands: [],
       filter_contact_classes: [],
       discount_percent: 0,
-      ae_percent: 0
+      ae_percent: 0,
+      calculation_mode: 'auto',
+      manual_playouts: null,
+      target_budget: null
     });
   };
 
@@ -898,6 +908,88 @@ const CampaignBuilderPage = () => {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Calculation Mode Section */}
+            <div className="space-y-4 p-4 bg-white border border-[#E5E7EB] rounded-sm">
+              <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#0A0A0A]">Berechnungsmodus</Label>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'auto', manual_playouts: null, target_budget: null })}
+                  className={`p-3 text-center border rounded-sm transition-all ${
+                    lineItemForm.calculation_mode === 'auto' 
+                      ? 'bg-[#CC0000] text-white border-[#CC0000]' 
+                      : 'bg-white text-[#0A0A0A] border-[#E5E7EB] hover:border-[#CC0000]'
+                  }`}
+                  data-testid="calc-mode-auto"
+                >
+                  <div className="text-xs font-semibold">Automatisch</div>
+                  <div className="text-[10px] opacity-75">System berechnet</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'manual_playouts', target_budget: null })}
+                  className={`p-3 text-center border rounded-sm transition-all ${
+                    lineItemForm.calculation_mode === 'manual_playouts' 
+                      ? 'bg-[#CC0000] text-white border-[#CC0000]' 
+                      : 'bg-white text-[#0A0A0A] border-[#E5E7EB] hover:border-[#CC0000]'
+                  }`}
+                  data-testid="calc-mode-playouts"
+                >
+                  <div className="text-xs font-semibold">Manuelle Playouts</div>
+                  <div className="text-[10px] opacity-75">Option A</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'target_budget', manual_playouts: null })}
+                  className={`p-3 text-center border rounded-sm transition-all ${
+                    lineItemForm.calculation_mode === 'target_budget' 
+                      ? 'bg-[#CC0000] text-white border-[#CC0000]' 
+                      : 'bg-white text-[#0A0A0A] border-[#E5E7EB] hover:border-[#CC0000]'
+                  }`}
+                  data-testid="calc-mode-budget"
+                >
+                  <div className="text-xs font-semibold">Ziel-Budget</div>
+                  <div className="text-[10px] opacity-75">Option B</div>
+                </button>
+              </div>
+              
+              {lineItemForm.calculation_mode === 'manual_playouts' && (
+                <div className="mt-4 space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Gewünschte Playouts</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={lineItemForm.manual_playouts || ''}
+                    onChange={(e) => setLineItemForm({ ...lineItemForm, manual_playouts: parseInt(e.target.value) || null })}
+                    placeholder="z.B. 50000"
+                    className="rounded-sm"
+                    data-testid="manual-playouts-input"
+                  />
+                  <p className="text-[10px] text-[#5E6470]">Impressions und Preis werden basierend auf AMC-Ratio berechnet</p>
+                </div>
+              )}
+              
+              {lineItemForm.calculation_mode === 'target_budget' && (
+                <div className="mt-4 space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Ziel-Budget (Brutto)</Label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={lineItemForm.target_budget || ''}
+                      onChange={(e) => setLineItemForm({ ...lineItemForm, target_budget: parseFloat(e.target.value) || null })}
+                      placeholder="z.B. 50000"
+                      className="rounded-sm pl-8"
+                      data-testid="target-budget-input"
+                    />
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6470]">€</span>
+                  </div>
+                  <p className="text-[10px] text-[#5E6470]">Playouts und Impressions werden für dieses Budget berechnet</p>
+                </div>
+              )}
             </div>
 
             {/* Financial / Discount Section */}
