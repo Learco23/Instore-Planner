@@ -178,9 +178,9 @@ class LineItemCreate(BaseModel):
     # Discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
     discount_percent: float = 0.0  # First discount (e.g., 17% = 17.0)
     ae_percent: float = 0.0  # Agency discount on N/-/- (e.g., 15% = 15.0)
-    # Calculation mode: "auto" | "manual_playouts" | "target_budget"
+    # Calculation mode: "auto" | "manual_frequency" | "target_budget"
     calculation_mode: str = "auto"
-    manual_playouts: Optional[int] = None  # For manual_playouts mode
+    manual_frequency: Optional[int] = None  # Frequency = Playouts per hour (e.g., 48)
     target_budget: Optional[float] = None  # For target_budget mode (in display currency)
 
 class LineItemResponse(BaseModel):
@@ -213,7 +213,7 @@ class LineItemResponse(BaseModel):
     status: str
     # Calculation mode info
     calculation_mode: str = "auto"
-    manual_playouts: Optional[int] = None
+    manual_frequency: Optional[int] = None  # Frequency = Playouts per hour
     target_budget: Optional[float] = None
 
 class CPMSettingsCreate(BaseModel):
@@ -1153,13 +1153,21 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
     # Calculate AMC ratio (impressions per playout)
     amc_ratio = auto_impressions / auto_playouts if auto_playouts > 0 else 1.0
     
+    # Calculate total hours in the campaign
+    num_stores = pricing["num_stores"]
+    hours_per_day = pricing["hours_per_day"]
+    targeting_days = pricing["targeting_days"]
+    total_store_hours = num_stores * hours_per_day * targeting_days
+    
     # Apply calculation mode
     calculation_mode = line_item.calculation_mode or "auto"
     
-    if calculation_mode == "manual_playouts" and line_item.manual_playouts:
-        # Option A: User sets playouts manually
-        playouts = line_item.manual_playouts
-        # Recalculate impressions using the same AMC ratio
+    if calculation_mode == "manual_frequency" and line_item.manual_frequency:
+        # Option A: User sets frequency (playouts per hour) manually
+        frequency = line_item.manual_frequency
+        # Playouts = frequency × total_store_hours
+        playouts = frequency * total_store_hours
+        # Recalculate impressions using AMC ratio
         impressions = int(playouts * amc_ratio)
         # Recalculate gross price
         gross_price = round((impressions / 1000) * cpm, 2)
@@ -1210,7 +1218,7 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         "ae_percent": ae_percent,
         "net_net_price": net_net_price,
         "calculation_mode": calculation_mode,
-        "manual_playouts": line_item.manual_playouts,
+        "manual_frequency": line_item.manual_frequency,
         "target_budget": line_item.target_budget,
         "status": "draft"
     }
@@ -1243,7 +1251,7 @@ async def get_line_items(campaign_id: Optional[str] = None, user: dict = Depends
         li.setdefault("net_net_price", round(li["net_price"] * (1 - ae / 100), 2))
         # Calculation mode defaults
         li.setdefault("calculation_mode", "auto")
-        li.setdefault("manual_playouts", None)
+        li.setdefault("manual_frequency", None)
         li.setdefault("target_budget", None)
         # Remove old 'contacts' field if present
         li.pop("contacts", None)
@@ -1275,7 +1283,7 @@ async def get_line_item(line_item_id: str, user: dict = Depends(get_current_user
     line_item.setdefault("net_net_price", round(line_item["net_price"] * (1 - ae / 100), 2))
     # Calculation mode defaults
     line_item.setdefault("calculation_mode", "auto")
-    line_item.setdefault("manual_playouts", None)
+    line_item.setdefault("manual_frequency", None)
     line_item.setdefault("target_budget", None)
     line_item.pop("contacts", None)
     return LineItemResponse(**line_item)
@@ -1330,11 +1338,18 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     # Calculate AMC ratio (impressions per playout)
     amc_ratio = auto_impressions / auto_playouts if auto_playouts > 0 else 1.0
     
+    # Calculate total hours in the campaign
+    num_stores = pricing["num_stores"]
+    hours_per_day = pricing["hours_per_day"]
+    targeting_days = pricing["targeting_days"]
+    total_store_hours = num_stores * hours_per_day * targeting_days
+    
     # Apply calculation mode
     calculation_mode = line_item.calculation_mode or "auto"
     
-    if calculation_mode == "manual_playouts" and line_item.manual_playouts:
-        playouts = line_item.manual_playouts
+    if calculation_mode == "manual_frequency" and line_item.manual_frequency:
+        frequency = line_item.manual_frequency
+        playouts = frequency * total_store_hours
         impressions = int(playouts * amc_ratio)
         gross_price = round((impressions / 1000) * cpm, 2)
     elif calculation_mode == "target_budget" and line_item.target_budget:
@@ -1375,7 +1390,7 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         "ae_percent": ae_percent,
         "net_net_price": net_net_price,
         "calculation_mode": calculation_mode,
-        "manual_playouts": line_item.manual_playouts,
+        "manual_frequency": line_item.manual_frequency,
         "target_budget": line_item.target_budget
     }
     await db.line_items.update_one({"id": line_item_id}, {"$set": update_data})
@@ -1388,7 +1403,7 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     updated.setdefault("net_price", updated.get("gross_price", 0))
     updated.setdefault("net_net_price", updated.get("net_price", 0))
     updated.setdefault("calculation_mode", "auto")
-    updated.setdefault("manual_playouts", None)
+    updated.setdefault("manual_frequency", None)
     updated.setdefault("target_budget", None)
     updated.pop("contacts", None)
     return LineItemResponse(**updated)

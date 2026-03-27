@@ -119,9 +119,9 @@ const CampaignBuilderPage = () => {
     // Discount structure
     discount_percent: 0,
     ae_percent: 0,
-    // Calculation mode: "auto" | "manual_playouts" | "target_budget"
+    // Calculation mode: "auto" | "manual_frequency" | "target_budget"
     calculation_mode: 'auto',
-    manual_playouts: null,
+    manual_frequency: null,
     target_budget: null
   });
   
@@ -329,8 +329,17 @@ const CampaignBuilderPage = () => {
   };
 
   const handleSaveLineItem = async () => {
-    if (!lineItemForm.name || !lineItemForm.start_date || !lineItemForm.end_date) {
-      toast.error('Bitte Pflichtfelder ausfüllen');
+    if (!lineItemForm.name) {
+      toast.error('Bitte Name eingeben');
+      return;
+    }
+    
+    // Use campaign dates as fallback if not set
+    const startDate = lineItemForm.start_date || campaign.start_date;
+    const endDate = lineItemForm.end_date || campaign.end_date;
+    
+    if (!startDate || !endDate) {
+      toast.error('Bitte Start- und Enddatum auswählen');
       return;
     }
 
@@ -343,8 +352,8 @@ const CampaignBuilderPage = () => {
       const payload = {
         ...lineItemForm,
         campaign_id: id,
-        start_date: format(lineItemForm.start_date, 'yyyy-MM-dd'),
-        end_date: format(lineItemForm.end_date, 'yyyy-MM-dd'),
+        start_date: typeof startDate === 'string' ? startDate : format(startDate, 'yyyy-MM-dd'),
+        end_date: typeof endDate === 'string' ? endDate : format(endDate, 'yyyy-MM-dd'),
         selected_stores: storeIds
       };
 
@@ -361,6 +370,7 @@ const CampaignBuilderPage = () => {
       setShowLineItem(false);
       resetLineItemForm();
     } catch (error) {
+      console.error('Save error:', error);
       toast.error('Line Item konnte nicht gespeichert werden');
     }
   };
@@ -396,7 +406,7 @@ const CampaignBuilderPage = () => {
       discount_percent: lineItem.discount_percent || 0,
       ae_percent: lineItem.ae_percent || 0,
       calculation_mode: lineItem.calculation_mode || 'auto',
-      manual_playouts: lineItem.manual_playouts || null,
+      manual_frequency: lineItem.manual_frequency || null,
       target_budget: lineItem.target_budget || null
     });
     setShowLineItem(true);
@@ -422,7 +432,7 @@ const CampaignBuilderPage = () => {
       discount_percent: 0,
       ae_percent: 0,
       calculation_mode: 'auto',
-      manual_playouts: null,
+      manual_frequency: null,
       target_budget: null
     });
   };
@@ -916,7 +926,7 @@ const CampaignBuilderPage = () => {
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'auto', manual_playouts: null, target_budget: null })}
+                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'auto', manual_frequency: null, target_budget: null })}
                   className={`p-3 text-center border rounded-sm transition-all ${
                     lineItemForm.calculation_mode === 'auto' 
                       ? 'bg-[#CC0000] text-white border-[#CC0000]' 
@@ -929,20 +939,20 @@ const CampaignBuilderPage = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'manual_playouts', target_budget: null })}
+                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'manual_frequency', target_budget: null })}
                   className={`p-3 text-center border rounded-sm transition-all ${
-                    lineItemForm.calculation_mode === 'manual_playouts' 
+                    lineItemForm.calculation_mode === 'manual_frequency' 
                       ? 'bg-[#CC0000] text-white border-[#CC0000]' 
                       : 'bg-white text-[#0A0A0A] border-[#E5E7EB] hover:border-[#CC0000]'
                   }`}
-                  data-testid="calc-mode-playouts"
+                  data-testid="calc-mode-frequency"
                 >
-                  <div className="text-xs font-semibold">Manuelle Playouts</div>
-                  <div className="text-[10px] opacity-75">Option A</div>
+                  <div className="text-xs font-semibold">Frequenz</div>
+                  <div className="text-[10px] opacity-75">Playouts/Stunde</div>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'target_budget', manual_playouts: null })}
+                  onClick={() => setLineItemForm({ ...lineItemForm, calculation_mode: 'target_budget', manual_frequency: null })}
                   className={`p-3 text-center border rounded-sm transition-all ${
                     lineItemForm.calculation_mode === 'target_budget' 
                       ? 'bg-[#CC0000] text-white border-[#CC0000]' 
@@ -951,23 +961,24 @@ const CampaignBuilderPage = () => {
                   data-testid="calc-mode-budget"
                 >
                   <div className="text-xs font-semibold">Ziel-Budget</div>
-                  <div className="text-[10px] opacity-75">Option B</div>
+                  <div className="text-[10px] opacity-75">Brutto festlegen</div>
                 </button>
               </div>
               
-              {lineItemForm.calculation_mode === 'manual_playouts' && (
+              {lineItemForm.calculation_mode === 'manual_frequency' && (
                 <div className="mt-4 space-y-2">
-                  <Label className="text-xs text-[#5E6470]">Gewünschte Playouts</Label>
+                  <Label className="text-xs text-[#5E6470]">Frequenz (Playouts pro Stunde)</Label>
                   <Input
                     type="number"
                     min="1"
-                    value={lineItemForm.manual_playouts || ''}
-                    onChange={(e) => setLineItemForm({ ...lineItemForm, manual_playouts: parseInt(e.target.value) || null })}
-                    placeholder="z.B. 50000"
+                    max="200"
+                    value={lineItemForm.manual_frequency || ''}
+                    onChange={(e) => setLineItemForm({ ...lineItemForm, manual_frequency: parseInt(e.target.value) || null })}
+                    placeholder="z.B. 48"
                     className="rounded-sm"
-                    data-testid="manual-playouts-input"
+                    data-testid="manual-frequency-input"
                   />
-                  <p className="text-[10px] text-[#5E6470]">Impressions und Preis werden basierend auf AMC-Ratio berechnet</p>
+                  <p className="text-[10px] text-[#5E6470]">Standard: 48-72 Playouts/Stunde je nach Inventar</p>
                 </div>
               )}
               

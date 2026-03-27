@@ -58,9 +58,9 @@ AMC JSON Structure:
 - ✅ requests_per_hour per store from inventory (varies: 48, 60, 72, 99, 198)
 - ✅ Fallback logic for stores without AMC data
 
-### Calculation Modes (NEW March 27, 2026)
+### Calculation Modes (UPDATED March 27, 2026)
 - ✅ **Automatisch** - System berechnet Playouts, Impressions, Preis basierend auf Store-Auswahl
-- ✅ **Manuelle Playouts (Option A)** - User gibt Playouts ein → System berechnet Impressions & Preis
+- ✅ **Frequenz (Option A)** - User gibt Playouts/Stunde ein → System berechnet Playouts = Frequenz × Stores × Stunden × Tage
 - ✅ **Ziel-Budget (Option B)** - User gibt Budget ein → System zeigt erreichbare Playouts/Impressions
 
 ### Multi-Currency Support
