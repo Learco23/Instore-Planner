@@ -962,14 +962,31 @@ async def calculate_line_item_pricing(
     total_playouts = int(slots_per_hour * hours_per_day * targeting_days_count * num_stores)
     
     # Calculate IMPRESSIONS using EXACT AMC values per Store/Day/Hour
-    # Formula: Impressions = Sum of (AMC[store][day][hour])
-    # AMC = Audience Measurement Count = contacts per hour for that specific store/day/hour
-    # If no AMC data: derive from weekly_impressions
+    # AMC values from JSON are contacts/impressions per hour for that specific store/day/hour
+    # Formula: Impressions = Σ(AMC[store][day][hour] × playouts_per_hour × occurrences_of_weekday)
+    # 
+    # Structure in DB (from JSON import):
+    # amc_data = {"1": [h0, h1, ..., h23], "2": [...], ..., "7": [...]}
+    # Keys "1"-"7" = Monday-Sunday, values are arrays of 24 hourly AMC values
+    
     total_impressions = 0
+    
+    # Count occurrences of each weekday in the campaign period
+    weekday_counts = {}
+    current = start
+    while current <= end:
+        wd = current.isoweekday()  # 1=Mon, 7=Sun
+        weekday_counts[wd] = weekday_counts.get(wd, 0) + 1
+        current += timedelta(days=1)
+    
+    # Playouts per hour per store
+    playouts_per_hour_per_store = slots_per_hour
     
     for store in stores:
         amc_data = store.get("amc_data") or {}
         weekly_imp = store.get("weekly_impressions") or 0
+        
+        store_impressions = 0
         
         if amc_data and len(amc_data) > 0:
             # Use EXACT AMC values for each selected day and hour
@@ -977,34 +994,39 @@ async def calculate_line_item_pricing(
                 day_key = str(day)
                 if day_key in amc_data:
                     hourly_data = amc_data[day_key]
-                    for hour in selected_hours:
-                        if hour < len(hourly_data):
-                            # AMC value = contacts for this store/day/hour
-                            amc_value = hourly_data[hour]
-                            # Count how many times this day occurs in the campaign
-                            days_of_this_weekday = targeting_days_count // len(selected_days) if selected_days else 1
-                            if days_of_this_weekday < 1:
-                                days_of_this_weekday = 1
-                            # Impressions for this slot = AMC × days
-                            total_impressions += amc_value * days_of_this_weekday
+                    # hourly_data is an array with 24 elements (hours 0-23)
+                    if isinstance(hourly_data, list):
+                        for hour in selected_hours:
+                            if 0 <= hour < len(hourly_data):
+                                # AMC value = contacts/impressions per playout for this store/day/hour
+                                amc_value = float(hourly_data[hour]) if hourly_data[hour] else 0.0
+                                # How many times does this weekday occur in the campaign?
+                                occurrences = weekday_counts.get(day, 0)
+                                # Impressions = AMC × playouts_per_hour × occurrences
+                                store_impressions += amc_value * playouts_per_hour_per_store * occurrences
+            
+            total_impressions += store_impressions
+            
         elif weekly_imp > 0:
-            # Derive from weekly_impressions
+            # Fallback: derive from weekly_impressions if no AMC data
             # weekly_impressions = total contacts per week (assume 6 days × 10 hours = 60 hour-slots)
-            # Impressions per hour = weekly_imp / 60
             imp_per_hour = weekly_imp / 60
             
             # Calculate impressions for selected days and hours
-            # For each selected day-hour combination × number of weeks in campaign
-            weeks_in_campaign = max(1, targeting_days_count / len(selected_days)) if selected_days else 1
-            store_impressions = imp_per_hour * len(selected_days) * hours_per_day * weeks_in_campaign
+            for day in selected_days:
+                occurrences = weekday_counts.get(day, 0)
+                store_impressions += imp_per_hour * hours_per_day * occurrences
+            
             total_impressions += int(store_impressions)
         else:
-            # No impression data: use minimum (same as playouts for this store)
-            store_playouts = slots_per_hour * hours_per_day * targeting_days_count
-            total_impressions += int(store_playouts)
+            # No impression data: use playouts as minimum (1:1 ratio)
+            for day in selected_days:
+                occurrences = weekday_counts.get(day, 0)
+                store_impressions += playouts_per_hour_per_store * hours_per_day * occurrences
+            total_impressions += int(store_impressions)
     
-    # Ensure impressions are at least equal to playouts
-    total_impressions = max(total_impressions, total_playouts)
+    # Ensure impressions are at least equal to playouts (sanity check)
+    total_impressions = max(int(total_impressions), total_playouts)
     
     # Gross price based on IMPRESSIONS (not playouts)
     gross_price = round((total_impressions / 1000) * cpm, 2)
