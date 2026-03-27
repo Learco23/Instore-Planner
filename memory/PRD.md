@@ -6,23 +6,42 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 - Store selection by multiple criteria (brand, contact class, state, city, zip)
 - Dynamic pricing with AMC data from JSON
 - Admin inventory management (password protected)
-- Excel export for offers
+- Excel export for offers (using official MMS template format)
 - Salesforce API preparation
 
-## Implemented Features (March 27, 2026)
+## Terminology Mapping (User Specification)
+- **Playouts** = Number of ad plays (slot-based calculation, Ausspielungen)
+- **Impressions** = AMC × Playouts (Kontakte/Reichweite)
+- **CPM** = Cost per 1000 Impressions (calculated on Impressions, not Playouts)
+- **Gross Price** = (Impressions / 1000) × CPM
 
-### Core Features
+## Implemented Features
+
+### Core Features (Completed March 27, 2026)
 - ✅ JWT-based authentication
 - ✅ Campaign Builder with Programmatic Guaranteed flag
 - ✅ Line Items with SKU field
 - ✅ Day/Hour targeting (weekly basis)
-- ✅ Store filtering: City, State, Brand (MediaMarkt/Saturn), Contact Class
+- ✅ **Granular Store Filtering**: Multi-select buttons for City, State, Brand (MediaMarkt/Saturn), Contact Class
 - ✅ Contact Classes: Class 1 (250k+), Class 2 (200k-250k), Class 3 (100k-200k), Class 4 (0-100k)
 - ✅ CSV import for store selection
 - ✅ JSON inventory import with AMC data
 - ✅ Separate Admin login for Inventory Management
-- ✅ Excel offer export (MMS template format)
-- ✅ Salesforce API structure (prepared for later)
+
+### Calculation Logic (Updated March 27, 2026)
+- ✅ **Playouts** = slots_per_loop × hours × targeting_days × stores
+- ✅ **Impressions** = Playouts × AMC_factor (audience measurement based)
+- ✅ **CPM** calculated on Impressions
+- ✅ Removed "contacts" field from API responses
+
+### Export Features
+- ✅ **Excel Offer Export** using official MMS template format
+  - "Offer IO" sheet for standard campaigns
+  - "Offer Programmatic Guaranteed" sheet for PG campaigns
+  - Columns: region, Medium, company, Targeting, campaign dates, Spot in Sec, Playouts, Impressions, CPM, Gross Media
+  - Line Items Detail sheet
+  - Stores sheet with all selected stores
+- ✅ Salesforce API structure (prepared for later integration)
 
 ### Admin Features
 - ✅ Password protected admin area (MMS-Admin-2024!)
@@ -31,17 +50,78 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 - ✅ Bulk import/delete operations
 - ✅ Country-wise statistics
 
-### Pending
-- [ ] Salesforce integration (waiting for credentials)
-- [ ] Real-time availability sync
-- [ ] Share of Voice calculation per store/hour
+### UI/UX (Updated March 27, 2026)
+- ✅ Summary section shows:
+  - "IMPRESSIONS" with "AMC × Playouts" sublabel
+  - "PLAYOUTS" with "Ausspielungen" sublabel
+- ✅ Line Item cards show: "X Imp · Y Plays · €Z CPM"
+- ✅ **Granular Store Selection Dialog**:
+  - City multi-select with toggle buttons
+  - State multi-select with toggle buttons
+  - Brand toggle buttons (MediaMarkt/Saturn)
+  - Contact class toggle buttons (K1-K4)
+  - "Alle auswählen" (Select All) button
+  - CSV Import button
+  - Filter reset functionality
 
 ## Technical Stack
-- Backend: FastAPI, MongoDB, JWT
+- Backend: FastAPI, MongoDB, JWT, openpyxl/xlsxwriter
 - Frontend: React, TailwindCSS, Shadcn UI, Leaflet, Recharts
 - Auth: User JWT + separate Admin JWT
 
-## Next Tasks
-1. Import MMS inventory JSON
-2. Configure CPM settings per country
-3. Test campaign creation with all targeting options
+## Pending/Future Tasks
+
+### P0 - Not Started
+- [ ] Salesforce API integration (waiting for credentials from user)
+
+### P1 - Future
+- [ ] Real-time availability sync
+- [ ] Share of Voice calculation per store/hour
+- [ ] Multi-currency support for non-EUR countries
+
+### P2 - Nice to Have
+- [ ] Campaign approval workflow
+- [ ] Email notifications
+- [ ] Historical performance dashboard
+
+## API Endpoints
+
+### Authentication
+- POST /api/auth/register
+- POST /api/auth/login
+- GET /api/auth/me
+
+### Campaigns
+- GET/POST /api/campaigns
+- GET/PUT/DELETE /api/campaigns/{id}
+
+### Line Items
+- GET/POST /api/line-items
+- GET/PUT/DELETE /api/line-items/{id}
+
+### Stores
+- GET/POST /api/stores
+- GET /api/stores/options (for multi-select dropdowns)
+- POST /api/stores/filter
+
+### Pricing
+- POST /api/pricing/preview
+
+### Export
+- GET /api/export/campaign/{id} (Excel download)
+- POST /api/salesforce/sync
+
+### Admin
+- POST /api/admin/login
+- GET /api/admin/inventory
+- PUT /api/admin/inventory/{id}
+- POST /api/import/stores
+
+## Test Credentials
+- User: test@example.com / test123
+- Admin: MMS-Admin-2024!
+
+## Test Report
+- Latest: /app/test_reports/iteration_2.json
+- Backend: 100% pass rate (11/11 tests)
+- Frontend: 100% verified
