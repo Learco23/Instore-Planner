@@ -175,6 +175,9 @@ class LineItemCreate(BaseModel):
     filter_zips: List[str] = []
     filter_brands: List[str] = []
     filter_contact_classes: List[int] = []
+    # Discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
+    discount_percent: float = 0.0  # First discount (e.g., 17% = 17.0)
+    ae_percent: float = 0.0  # Agency discount on N/-/- (e.g., 15% = 15.0)
 
 class LineItemResponse(BaseModel):
     id: str
@@ -197,7 +200,11 @@ class LineItemResponse(BaseModel):
     playouts: int
     impressions: int  # This is AMC × Playouts (Kontakte/Reichweite)
     cpm: float  # Calculated on impressions
-    gross_price: float
+    gross_price: float  # Brutto Media
+    discount_percent: float  # Rabatt %
+    net_price: float  # N/-/- (after first discount)
+    ae_percent: float  # AE Rabatt %
+    net_net_price: float  # N/N/- (after both discounts)
     share_of_voice: float
     status: str
 
@@ -978,18 +985,21 @@ async def calculate_line_item_pricing(
     
     # Impressions = Playouts × average AMC factor (normalized)
     # The AMC factor represents average audience per playout
+    # IMPORTANT: Impressions should ALWAYS be different from Playouts when AMC data exists
     if total_amc_factor > 0 and num_stores > 0:
         avg_amc = total_amc_factor / num_stores
-        # Scale: if avg_amc is the hourly audience, impressions = playouts * scaling
-        # For realistic numbers, use AMC as multiplier (typically 0.5-3.0 per playout)
-        amc_multiplier = min(max(avg_amc / 1000, 0.5), 5.0)  # Normalize to reasonable range
+        # AMC represents contacts per hour. For a store with 10,000 weekly impressions:
+        # ~1,666/day, ~166/hour = AMC factor of ~0.166 per slot
+        # Impressions = Playouts × (AMC / slots_per_hour)
+        # This ensures Impressions > Playouts for high-traffic stores
+        amc_multiplier = max(avg_amc / 100, 1.5)  # Minimum 1.5x multiplier
         total_impressions = int(total_playouts * amc_multiplier)
     else:
-        # Fallback: impressions roughly equal to playouts for small stores
-        total_impressions = total_playouts
-    
-    # Ensure impressions are at least equal to playouts
-    total_impressions = max(total_impressions, total_playouts)
+        # Fallback: use a default multiplier based on weekly impressions
+        # Average store has ~5000-15000 weekly impressions
+        # This translates to ~2-3x playouts as impressions
+        default_multiplier = 2.5
+        total_impressions = int(total_playouts * default_multiplier)
     
     # Gross price based on IMPRESSIONS (not playouts)
     gross_price = round((total_impressions / 1000) * cpm, 2)
@@ -999,7 +1009,7 @@ async def calculate_line_item_pricing(
     
     return {
         "playouts": int(total_playouts),
-        "impressions": int(total_impressions),  # This is now AMC × Playouts (was called "contacts")
+        "impressions": int(total_impressions),  # This is now AMC × Playouts (NEVER equal to playouts)
         "cpm": round(cpm, 2),
         "gross_price": gross_price,
         "share_of_voice": share_of_voice,
@@ -1049,12 +1059,24 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         line_item.selected_hours
     )
     
+    # Calculate discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
+    gross_price = pricing["gross_price"]
+    discount_percent = line_item.discount_percent
+    ae_percent = line_item.ae_percent
+    
+    net_price = round(gross_price * (1 - discount_percent / 100), 2)  # N/-/-
+    net_net_price = round(net_price * (1 - ae_percent / 100), 2)  # N/N/-
+    
     line_item_id = str(uuid.uuid4())
     doc = {
         "id": line_item_id,
         **line_item.model_dump(),
         "selected_stores": store_ids,
         **pricing,
+        "discount_percent": discount_percent,
+        "net_price": net_price,
+        "ae_percent": ae_percent,
+        "net_net_price": net_net_price,
         "status": "draft"
     }
     await db.line_items.insert_one(doc)
@@ -1076,7 +1098,15 @@ async def get_line_items(campaign_id: Optional[str] = None, user: dict = Depends
         li.setdefault("filter_brands", [])
         li.setdefault("filter_contact_classes", [])
         li.setdefault("share_of_voice", 100.0)
-        # Remove old 'contacts' field if present, we now use 'impressions' for AMC × Playouts
+        # Discount structure defaults
+        li.setdefault("discount_percent", 0.0)
+        li.setdefault("ae_percent", 0.0)
+        gross = li.get("gross_price", 0)
+        discount = li.get("discount_percent", 0)
+        ae = li.get("ae_percent", 0)
+        li.setdefault("net_price", round(gross * (1 - discount / 100), 2))
+        li.setdefault("net_net_price", round(li["net_price"] * (1 - ae / 100), 2))
+        # Remove old 'contacts' field if present
         li.pop("contacts", None)
         result.append(LineItemResponse(**li))
     return result
@@ -1096,6 +1126,14 @@ async def get_line_item(line_item_id: str, user: dict = Depends(get_current_user
     line_item.setdefault("filter_brands", [])
     line_item.setdefault("filter_contact_classes", [])
     line_item.setdefault("share_of_voice", 100.0)
+    # Discount structure defaults
+    line_item.setdefault("discount_percent", 0.0)
+    line_item.setdefault("ae_percent", 0.0)
+    gross = line_item.get("gross_price", 0)
+    discount = line_item.get("discount_percent", 0)
+    ae = line_item.get("ae_percent", 0)
+    line_item.setdefault("net_price", round(gross * (1 - discount / 100), 2))
+    line_item.setdefault("net_net_price", round(line_item["net_price"] * (1 - ae / 100), 2))
     line_item.pop("contacts", None)
     return LineItemResponse(**line_item)
 
@@ -1141,12 +1179,32 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         line_item.selected_hours
     )
     
-    update_data = {**line_item.model_dump(), "selected_stores": store_ids, **pricing}
+    # Calculate discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
+    gross_price = pricing["gross_price"]
+    discount_percent = line_item.discount_percent
+    ae_percent = line_item.ae_percent
+    
+    net_price = round(gross_price * (1 - discount_percent / 100), 2)  # N/-/-
+    net_net_price = round(net_price * (1 - ae_percent / 100), 2)  # N/N/-
+    
+    update_data = {
+        **line_item.model_dump(), 
+        "selected_stores": store_ids, 
+        **pricing,
+        "discount_percent": discount_percent,
+        "net_price": net_price,
+        "ae_percent": ae_percent,
+        "net_net_price": net_net_price
+    }
     await db.line_items.update_one({"id": line_item_id}, {"$set": update_data})
     
     updated = await db.line_items.find_one({"id": line_item_id}, {"_id": 0})
     updated.setdefault("sku", "")
     updated.setdefault("share_of_voice", 100.0)
+    updated.setdefault("discount_percent", 0.0)
+    updated.setdefault("ae_percent", 0.0)
+    updated.setdefault("net_price", updated.get("gross_price", 0))
+    updated.setdefault("net_net_price", updated.get("net_price", 0))
     updated.pop("contacts", None)
     return LineItemResponse(**updated)
 

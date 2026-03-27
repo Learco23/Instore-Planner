@@ -111,11 +111,14 @@ const CampaignBuilderPage = () => {
     selected_days: [1, 2, 3, 4, 5, 6],
     selected_hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
     selected_stores: [],
-    filter_countries: [],  // NEW: Multi-country selection at line item level
+    filter_countries: [],  // Multi-country selection at line item level
     filter_cities: [],
     filter_states: [],
     filter_brands: [],
-    filter_contact_classes: []
+    filter_contact_classes: [],
+    // Discount structure
+    discount_percent: 0,
+    ae_percent: 0
   });
   
   // All stores from all countries for line item selection
@@ -385,7 +388,9 @@ const CampaignBuilderPage = () => {
       filter_cities: lineItem.filter_cities || [],
       filter_states: lineItem.filter_states || [],
       filter_brands: lineItem.filter_brands || [],
-      filter_contact_classes: lineItem.filter_contact_classes || []
+      filter_contact_classes: lineItem.filter_contact_classes || [],
+      discount_percent: lineItem.discount_percent || 0,
+      ae_percent: lineItem.ae_percent || 0
     });
     setShowLineItem(true);
   };
@@ -406,7 +411,9 @@ const CampaignBuilderPage = () => {
       filter_cities: [],
       filter_states: [],
       filter_brands: [],
-      filter_contact_classes: []
+      filter_contact_classes: [],
+      discount_percent: 0,
+      ae_percent: 0
     });
   };
 
@@ -482,7 +489,10 @@ const CampaignBuilderPage = () => {
     setLineItemForm({ ...lineItemForm, selected_stores: filtered.map(s => s.id) });
   };
 
-  const totalPrice = lineItems.reduce((sum, li) => sum + (li.gross_price || 0), 0);
+  // Calculate totals with discount structure
+  const totalGrossPrice = lineItems.reduce((sum, li) => sum + (li.gross_price || 0), 0);
+  const totalNetPrice = lineItems.reduce((sum, li) => sum + (li.net_price || li.gross_price || 0), 0);
+  const totalNetNetPrice = lineItems.reduce((sum, li) => sum + (li.net_net_price || li.net_price || li.gross_price || 0), 0);
   const totalImpressions = lineItems.reduce((sum, li) => sum + (li.impressions || 0), 0);
   const totalPlayouts = lineItems.reduce((sum, li) => sum + (li.playouts || 0), 0);
 
@@ -656,6 +666,13 @@ const CampaignBuilderPage = () => {
                           <div className="text-right ml-4">
                             <div className="text-lg font-bold text-[#0A0A0A]">€{li.gross_price?.toLocaleString()}</div>
                             <div className="text-xs text-[#5E6470]">{li.impressions?.toLocaleString()} Imp · {li.playouts?.toLocaleString()} Plays · €{li.cpm} CPM</div>
+                            {(li.discount_percent > 0 || li.ae_percent > 0) && (
+                              <div className="text-xs text-[#10B981] mt-1">
+                                {li.discount_percent > 0 && <span>-{li.discount_percent}% </span>}
+                                {li.ae_percent > 0 && <span>AE -{li.ae_percent}% </span>}
+                                → N/N: €{li.net_net_price?.toLocaleString()}
+                              </div>
+                            )}
                             <div className="flex items-center gap-1 mt-2 justify-end">
                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleEditLineItem(li)}><Edit2 className="w-3 h-3" /></Button>
                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-[#EF4444] hover:bg-[#EF4444]/10" onClick={() => handleDeleteLineItem(li.id)}><Trash2 className="w-3 h-3" /></Button>
@@ -678,9 +695,24 @@ const CampaignBuilderPage = () => {
               <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>Zusammenfassung</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="p-4 bg-[#F9FAFB] rounded-sm">
-                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Gesamtpreis</p>
-                <p className="text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>€{totalPrice.toLocaleString()}</p>
+              {/* Pricing Structure */}
+              <div className="p-4 bg-[#F9FAFB] rounded-sm space-y-2">
+                <div className="flex justify-between items-center">
+                  <p className="text-xs text-[#5E6470]">Brutto Media</p>
+                  <p className="text-lg font-bold text-[#0A0A0A]">€{totalGrossPrice.toLocaleString()}</p>
+                </div>
+                {totalGrossPrice !== totalNetPrice && (
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-[#5E6470]">N/-/- (nach Rabatt)</p>
+                    <p className="text-base font-semibold text-[#0A0A0A]">€{totalNetPrice.toLocaleString()}</p>
+                  </div>
+                )}
+                {totalNetPrice !== totalNetNetPrice && (
+                  <div className="flex justify-between items-center border-t border-[#E5E7EB] pt-2">
+                    <p className="text-xs text-[#5E6470]">N/N/- (nach AE)</p>
+                    <p className="text-lg font-bold text-[#10B981]">€{totalNetNetPrice.toLocaleString()}</p>
+                  </div>
+                )}
               </div>
               
               <div className="grid grid-cols-2 gap-4">
@@ -713,9 +745,9 @@ const CampaignBuilderPage = () => {
                 </div>
               )}
 
-              {totalPrice > 0 && totalPrice < 3000 && (
+              {totalGrossPrice > 0 && totalGrossPrice < 3000 && (
                 <div className="p-3 bg-[#F59E0B]/10 border border-[#F59E0B]/20 rounded-sm">
-                  <p className="text-xs text-[#F59E0B] font-medium">⚠️ Mindestbestellwert: €3.000</p>
+                  <p className="text-xs text-[#F59E0B] font-medium">Mindestbestellwert: €3.000</p>
                 </div>
               )}
             </CardContent>
@@ -851,6 +883,49 @@ const CampaignBuilderPage = () => {
                     {hour.label}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Financial / Discount Section */}
+            <div className="space-y-4 p-4 bg-white border border-[#E5E7EB] rounded-sm">
+              <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#0A0A0A]">Rabatte (Financials)</Label>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Rabatt % (→ N/-/-)</Label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={lineItemForm.discount_percent}
+                      onChange={(e) => setLineItemForm({ ...lineItemForm, discount_percent: parseFloat(e.target.value) || 0 })}
+                      placeholder="z.B. 17"
+                      className="rounded-sm pr-8"
+                      data-testid="discount-percent-input"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5E6470]">%</span>
+                  </div>
+                  <p className="text-[10px] text-[#5E6470]">Skonto / Kundenrabatt</p>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs text-[#5E6470]">AE % (→ N/N/-)</Label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={lineItemForm.ae_percent}
+                      onChange={(e) => setLineItemForm({ ...lineItemForm, ae_percent: parseFloat(e.target.value) || 0 })}
+                      placeholder="z.B. 15"
+                      className="rounded-sm pr-8"
+                      data-testid="ae-percent-input"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5E6470]">%</span>
+                  </div>
+                  <p className="text-[10px] text-[#5E6470]">Agentur-Provision</p>
+                </div>
               </div>
             </div>
 
