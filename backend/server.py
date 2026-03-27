@@ -945,71 +945,83 @@ async def calculate_line_item_pricing(
     hours_per_day = len(selected_hours)
     
     # Get stores with AMC data
-    store_query = {"id": {"$in": selected_stores}} if selected_stores else {}
+    # If specific stores are selected, use those. Otherwise get all stores.
+    if selected_stores:
+        store_query = {"id": {"$in": selected_stores}}
+    else:
+        # Get all stores (for calculation preview when no specific stores selected)
+        store_query = {}
+    
     stores = await db.stores.find(store_query, {"_id": 0}).to_list(10000)
     num_stores = len(stores) if stores else 1
     
     # Calculate PLAYOUTS (slot-based: how many times the ad plays)
+    # Playouts = slots per hour × hours × days × stores
     slots_per_loop = (loop_length_seconds * (ad_share_percentage / 100)) / spot_length
-    total_playouts = int(slots_per_loop * hours_per_day * targeting_days_count * num_stores)
+    slots_per_hour = 3600 / loop_length_seconds * slots_per_loop  # How many ad slots per hour
+    total_playouts = int(slots_per_hour * hours_per_day * targeting_days_count * num_stores)
     
-    # Calculate IMPRESSIONS = AMC × Playouts (contacts/reach based on audience measurement)
-    # AMC is derived from weekly_impressions data per store
-    total_amc_factor = 0
+    # Calculate IMPRESSIONS using EXACT AMC values per Store/Day/Hour
+    # Formula: Impressions = Sum of (AMC[store][day][hour])
+    # AMC = Audience Measurement Count = contacts per hour for that specific store/day/hour
+    # If no AMC data: derive from weekly_impressions
+    total_impressions = 0
+    
     for store in stores:
-        amc_data = store.get("amc_data", {})
-        weekly_imp = store.get("weekly_impressions", 0)
+        amc_data = store.get("amc_data") or {}
+        weekly_imp = store.get("weekly_impressions") or 0
         
-        if amc_data:
-            # Calculate weighted AMC from hourly data
-            store_amc = 0
-            hours_counted = 0
+        if amc_data and len(amc_data) > 0:
+            # Use EXACT AMC values for each selected day and hour
             for day in selected_days:
                 day_key = str(day)
                 if day_key in amc_data:
                     hourly_data = amc_data[day_key]
                     for hour in selected_hours:
                         if hour < len(hourly_data):
-                            store_amc += hourly_data[hour]
-                            hours_counted += 1
-            if hours_counted > 0:
-                # Average AMC per hour for this store
-                avg_amc_per_hour = store_amc / hours_counted
-                total_amc_factor += avg_amc_per_hour
+                            # AMC value = contacts for this store/day/hour
+                            amc_value = hourly_data[hour]
+                            # Count how many times this day occurs in the campaign
+                            days_of_this_weekday = targeting_days_count // len(selected_days) if selected_days else 1
+                            if days_of_this_weekday < 1:
+                                days_of_this_weekday = 1
+                            # Impressions for this slot = AMC × days
+                            total_impressions += amc_value * days_of_this_weekday
+        elif weekly_imp > 0:
+            # Derive from weekly_impressions
+            # weekly_impressions = total contacts per week (assume 6 days × 10 hours = 60 hour-slots)
+            # Impressions per hour = weekly_imp / 60
+            imp_per_hour = weekly_imp / 60
+            
+            # Calculate impressions for selected days and hours
+            # For each selected day-hour combination × number of weeks in campaign
+            weeks_in_campaign = max(1, targeting_days_count / len(selected_days)) if selected_days else 1
+            store_impressions = imp_per_hour * len(selected_days) * hours_per_day * weeks_in_campaign
+            total_impressions += int(store_impressions)
         else:
-            # Fallback: estimate AMC from weekly impressions
-            # Assume weekly impressions spread across 6 days, 10 hours = 60 slots
-            daily_avg = weekly_imp / 6 if weekly_imp else 100
-            hourly_avg = daily_avg / 10
-            total_amc_factor += hourly_avg
+            # No impression data: use minimum (same as playouts for this store)
+            store_playouts = slots_per_hour * hours_per_day * targeting_days_count
+            total_impressions += int(store_playouts)
     
-    # Impressions = Playouts × average AMC factor (normalized)
-    # The AMC factor represents average audience per playout
-    # IMPORTANT: Impressions should ALWAYS be different from Playouts when AMC data exists
-    if total_amc_factor > 0 and num_stores > 0:
-        avg_amc = total_amc_factor / num_stores
-        # AMC represents contacts per hour. For a store with 10,000 weekly impressions:
-        # ~1,666/day, ~166/hour = AMC factor of ~0.166 per slot
-        # Impressions = Playouts × (AMC / slots_per_hour)
-        # This ensures Impressions > Playouts for high-traffic stores
-        amc_multiplier = max(avg_amc / 100, 1.5)  # Minimum 1.5x multiplier
-        total_impressions = int(total_playouts * amc_multiplier)
-    else:
-        # Fallback: use a default multiplier based on weekly impressions
-        # Average store has ~5000-15000 weekly impressions
-        # This translates to ~2-3x playouts as impressions
-        default_multiplier = 2.5
-        total_impressions = int(total_playouts * default_multiplier)
+    # Ensure impressions are at least equal to playouts
+    total_impressions = max(total_impressions, total_playouts)
     
     # Gross price based on IMPRESSIONS (not playouts)
     gross_price = round((total_impressions / 1000) * cpm, 2)
     
-    # Share of Voice (assuming 100% if booked)
-    share_of_voice = 100.0  # Simplified - would need availability data for accurate calculation
+    # Calculate SHARE OF VOICE
+    # SOV = (booked slots / total available slots) × 100
+    # Total available slots = all slots in the time period (not just selected)
+    # This shows what % of the total inventory this campaign occupies
+    total_available_hours_per_day = 11  # Assume 9:00-20:00 = 11 hours
+    total_available_days_per_week = 6  # Mon-Sat
+    total_available_slots = slots_per_hour * total_available_hours_per_day * days * num_stores
+    booked_slots = total_playouts
+    share_of_voice = round((booked_slots / total_available_slots) * 100, 1) if total_available_slots > 0 else 100.0
     
     return {
         "playouts": int(total_playouts),
-        "impressions": int(total_impressions),  # This is now AMC × Playouts (NEVER equal to playouts)
+        "impressions": int(total_impressions),  # Exact AMC-based calculation
         "cpm": round(cpm, 2),
         "gross_price": gross_price,
         "share_of_voice": share_of_voice,

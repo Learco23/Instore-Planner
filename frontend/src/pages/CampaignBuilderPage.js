@@ -666,6 +666,7 @@ const CampaignBuilderPage = () => {
                           <div className="text-right ml-4">
                             <div className="text-lg font-bold text-[#0A0A0A]">€{li.gross_price?.toLocaleString()}</div>
                             <div className="text-xs text-[#5E6470]">{li.impressions?.toLocaleString()} Imp · {li.playouts?.toLocaleString()} Plays · €{li.cpm} CPM</div>
+                            <div className="text-xs text-[#0055FF]">SOV: {li.share_of_voice?.toFixed(1) || 100}%</div>
                             {(li.discount_percent > 0 || li.ae_percent > 0) && (
                               <div className="text-xs text-[#10B981] mt-1">
                                 {li.discount_percent > 0 && <span>-{li.discount_percent}% </span>}
@@ -738,6 +739,19 @@ const CampaignBuilderPage = () => {
                   <p className="text-lg font-semibold text-[#0A0A0A]">{stores.length}</p>
                 </div>
               </div>
+
+              {/* Share of Voice */}
+              {lineItems.length > 0 && (
+                <div className="p-3 bg-[#0055FF]/10 border border-[#0055FF]/20 rounded-sm">
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-[#0055FF] font-medium">Share of Voice (SOV)</p>
+                    <p className="text-sm font-bold text-[#0055FF]">
+                      {(lineItems.reduce((sum, li) => sum + (li.share_of_voice || 0), 0) / lineItems.length).toFixed(1)}%
+                    </p>
+                  </div>
+                  <p className="text-[9px] text-[#5E6470] mt-1">Anteil an verfügbarem Inventar</p>
+                </div>
+              )}
 
               {campaign.programmatic_guaranteed && (
                 <div className="p-3 bg-[#10B981]/10 border border-[#10B981]/20 rounded-sm">
