@@ -962,14 +962,26 @@ async def calculate_line_item_pricing(
     total_playouts = int(slots_per_hour * hours_per_day * targeting_days_count * num_stores)
     
     # Calculate IMPRESSIONS using EXACT AMC values per Store/Day/Hour
-    # AMC values from JSON are contacts/impressions per hour for that specific store/day/hour
-    # Formula: Impressions = Σ(AMC[store][day][hour] × playouts_per_hour × occurrences_of_weekday)
+    # 
+    # APPROACH: Use weekly_impressions as ground truth, AMC values for distribution
+    # 
+    # The AMC values in the JSON represent the RELATIVE distribution of impressions
+    # across days and hours. The weekly_impressions field is the authoritative total.
+    # 
+    # Formula:
+    # 1. Calculate what % of the week's total AMC is selected (selected_amc / total_amc)
+    # 2. Impressions = weekly_impressions × (selected_amc / total_amc) × weeks_in_campaign
+    # 
+    # This ensures:
+    # - Full week selection = weekly_impressions (matches JSON exactly)
+    # - Partial selection = proportionally less impressions
     # 
     # Structure in DB (from JSON import):
     # amc_data = {"1": [h0, h1, ..., h23], "2": [...], ..., "7": [...]}
     # Keys "1"-"7" = Monday-Sunday, values are arrays of 24 hourly AMC values
     
     total_impressions = 0
+    total_playouts_recalc = 0
     
     # Count occurrences of each weekday in the campaign period
     weekday_counts = {}
@@ -979,53 +991,85 @@ async def calculate_line_item_pricing(
         weekday_counts[wd] = weekday_counts.get(wd, 0) + 1
         current += timedelta(days=1)
     
-    # Playouts per hour per store
-    playouts_per_hour_per_store = slots_per_hour
-    
     for store in stores:
         amc_data = store.get("amc_data") or {}
         weekly_imp = store.get("weekly_impressions") or 0
+        store_requests_per_hour = store.get("requests_per_hour") or 48
         
         store_impressions = 0
+        store_playouts = 0
         
-        if amc_data and len(amc_data) > 0:
-            # Use EXACT AMC values for each selected day and hour
+        if amc_data and len(amc_data) > 0 and weekly_imp > 0:
+            # Calculate TOTAL AMC for the full week (all days, all hours)
+            total_amc_week = 0
+            for day_key in ["1", "2", "3", "4", "5", "6", "7"]:
+                if day_key in amc_data:
+                    hourly_data = amc_data[day_key]
+                    if isinstance(hourly_data, list):
+                        total_amc_week += sum(float(h) for h in hourly_data if h)
+            
+            # Calculate SELECTED AMC (only selected days and hours)
+            selected_amc = 0
             for day in selected_days:
                 day_key = str(day)
                 if day_key in amc_data:
                     hourly_data = amc_data[day_key]
-                    # hourly_data is an array with 24 elements (hours 0-23)
                     if isinstance(hourly_data, list):
                         for hour in selected_hours:
                             if 0 <= hour < len(hourly_data):
-                                # AMC value = contacts/impressions per playout for this store/day/hour
                                 amc_value = float(hourly_data[hour]) if hourly_data[hour] else 0.0
-                                # How many times does this weekday occur in the campaign?
+                                selected_amc += amc_value
+                                
+                                # Count playouts for this slot
                                 occurrences = weekday_counts.get(day, 0)
-                                # Impressions = AMC × playouts_per_hour × occurrences
-                                store_impressions += amc_value * playouts_per_hour_per_store * occurrences
+                                store_playouts += store_requests_per_hour * occurrences
+            
+            # Calculate proportional impressions
+            if total_amc_week > 0:
+                # What fraction of the week's impressions are we selecting?
+                selection_ratio = selected_amc / total_amc_week
+                
+                # How many weeks worth of this selection are in our campaign?
+                # Sum up occurrences for selected days
+                total_occurrences = sum(weekday_counts.get(d, 0) for d in selected_days)
+                weeks_factor = total_occurrences / len(selected_days) if selected_days else 1
+                
+                # Impressions = weekly_impressions × selection_ratio × weeks
+                store_impressions = weekly_imp * selection_ratio * weeks_factor
             
             total_impressions += store_impressions
+            total_playouts_recalc += store_playouts
             
         elif weekly_imp > 0:
             # Fallback: derive from weekly_impressions if no AMC data
-            # weekly_impressions = total contacts per week (assume 6 days × 10 hours = 60 hour-slots)
-            imp_per_hour = weekly_imp / 60
+            # Assume uniform distribution: 6 days × 10 hours = 60 slots
+            total_slots_week = 6 * 10
+            selected_slots = len(selected_days) * hours_per_day
+            selection_ratio = selected_slots / total_slots_week if total_slots_week > 0 else 1
             
-            # Calculate impressions for selected days and hours
-            for day in selected_days:
-                occurrences = weekday_counts.get(day, 0)
-                store_impressions += imp_per_hour * hours_per_day * occurrences
+            # Count weeks
+            total_occurrences = sum(weekday_counts.get(d, 0) for d in selected_days)
+            weeks_factor = total_occurrences / len(selected_days) if selected_days else 1
+            
+            store_impressions = weekly_imp * selection_ratio * weeks_factor
+            store_playouts = store_requests_per_hour * hours_per_day * total_occurrences
             
             total_impressions += int(store_impressions)
+            total_playouts_recalc += store_playouts
         else:
-            # No impression data: use playouts as minimum (1:1 ratio)
-            for day in selected_days:
-                occurrences = weekday_counts.get(day, 0)
-                store_impressions += playouts_per_hour_per_store * hours_per_day * occurrences
+            # No impression data: use playouts with 1:1 ratio
+            total_occurrences = sum(weekday_counts.get(d, 0) for d in selected_days)
+            store_playouts = store_requests_per_hour * hours_per_day * total_occurrences
+            store_impressions = store_playouts
+            
             total_impressions += int(store_impressions)
+            total_playouts_recalc += store_playouts
     
-    # Ensure impressions are at least equal to playouts (sanity check)
+    # Use recalculated playouts if we have store data
+    if total_playouts_recalc > 0:
+        total_playouts = int(total_playouts_recalc)
+    
+    # Ensure impressions are at least equal to playouts
     total_impressions = max(int(total_impressions), total_playouts)
     
     # Gross price based on IMPRESSIONS (not playouts)
@@ -1344,6 +1388,7 @@ async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_c
                 "weekly_impressions": weekly_impressions,
                 "contact_class": contact_class,
                 "screen_count": player.get('screen_count', 1),
+                "requests_per_hour": player.get('requests_per_hour', 48),  # Playouts per hour from inventory
                 "amc_data": amc_data,
                 "base_cpm_data": base_cpm_data,
                 "business_hours": business_hours,
@@ -1596,15 +1641,15 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
         row = 12  # 0-indexed, so row 13
         
         if is_programmatic:
-            # Programmatic Guaranteed columns
+            # Programmatic Guaranteed columns with full discount cascade
             headers = ['region', 'Medium', 'company', 'Targeting', 'SSP', 'campaign start', 
-                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 'Gross Media', 
-                      'Cash discount %', 'Net Media', 'Stores']
+                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 
+                      'Brutto Media', 'Rabatt %', 'N/-/-', 'AE %', 'N/N/-', 'Stores']
         else:
-            # Standard IO columns
+            # Standard IO columns with full discount cascade
             headers = ['region', 'Medium', 'company', 'Targeting', 'campaign start', 
-                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 'Gross Media', 
-                      'Cash discount %', 'Net Media', 'Stores']
+                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 
+                      'Brutto Media', 'Rabatt %', 'N/-/-', 'AE %', 'N/N/-', 'Stores']
         
         for col, header in enumerate(headers):
             ws.write(row, col, header, header_format)
@@ -1617,6 +1662,15 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
             
             # Determine targeting based on days/hours selection
             targeting = "Time" if (len(li.get("selected_days", [])) < 6 or len(li.get("selected_hours", [])) < 11) else "ROS"
+            
+            # Get discount values from line item
+            gross_price = li.get("gross_price", 0)
+            discount_percent = li.get("discount_percent", 0)
+            ae_percent = li.get("ae_percent", 0)
+            
+            # Calculate cascade: Brutto → Rabatt → N/-/- → AE → N/N/-
+            net_price = gross_price * (1 - discount_percent / 100)  # N/-/-
+            net_net_price = net_price * (1 - ae_percent / 100)       # N/N/-
             
             ws.write(row, col, "National", cell_format); col += 1
             ws.write(row, col, "Instore TV", cell_format); col += 1
@@ -1632,13 +1686,19 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
             ws.write(row, col, li.get("playouts", 0), number_format); col += 1
             ws.write(row, col, li.get("impressions", 0), number_format); col += 1
             ws.write(row, col, li.get("cpm", 0), currency_format); col += 1
-            ws.write(row, col, li.get("gross_price", 0), currency_format); col += 1
-            ws.write(row, col, 0.17, percent_format); col += 1  # Default cash discount
-            net_price = li.get("gross_price", 0) * 0.83  # After 17% discount
-            ws.write(row, col, net_price, currency_format); col += 1
+            ws.write(row, col, gross_price, currency_format); col += 1  # Brutto Media
+            ws.write(row, col, discount_percent / 100, percent_format); col += 1  # Rabatt %
+            ws.write(row, col, net_price, currency_format); col += 1  # N/-/-
+            ws.write(row, col, ae_percent / 100, percent_format); col += 1  # AE %
+            ws.write(row, col, net_net_price, currency_format); col += 1  # N/N/-
             ws.write(row, col, stores_count, number_format)
             
             row += 1
+        
+        # Calculate totals
+        total_brutto = sum(li.get("gross_price", 0) for li in line_items)
+        total_net = sum(li.get("net_price", li.get("gross_price", 0)) for li in line_items)
+        total_net_net = sum(li.get("net_net_price", li.get("gross_price", 0)) for li in line_items)
         
         # Totals row
         row += 1
@@ -1647,7 +1707,9 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
         ws.write(row, total_col, total_playouts, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
         ws.write(row, total_col + 1, total_impressions, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
         ws.write(row, total_col + 2, avg_cpm, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
-        ws.write(row, total_col + 3, total_gross, total_format)
+        ws.write(row, total_col + 3, total_brutto, total_format)  # Total Brutto
+        ws.write(row, total_col + 5, total_net, total_format)      # Total N/-/-
+        ws.write(row, total_col + 7, total_net_net, total_format)  # Total N/N/-
         
         # Notes section
         row += 3
@@ -1659,14 +1721,21 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
         # ===== Line Items Detail Sheet =====
         ws2 = workbook.add_worksheet('Line Items Detail')
         ws2.set_column('A:A', 25)
-        ws2.set_column('B:I', 15)
+        ws2.set_column('B:P', 15)
         
         detail_headers = ['Line Item', 'SKU', 'Start Date', 'End Date', 'Days', 'Hours', 
-                         'Spot Length', 'Playouts', 'Impressions', 'CPM', 'Gross Price', 'Stores']
+                         'Spot Length', 'Playouts', 'Impressions', 'CPM', 
+                         'Brutto', 'Rabatt %', 'N/-/-', 'AE %', 'N/N/-', 'Stores']
         for col, header in enumerate(detail_headers):
             ws2.write(0, col, header, header_format)
         
         for row_idx, li in enumerate(line_items, start=1):
+            gross_price = li.get("gross_price", 0)
+            discount_percent = li.get("discount_percent", 0)
+            ae_percent = li.get("ae_percent", 0)
+            net_price = li.get("net_price", gross_price * (1 - discount_percent / 100))
+            net_net_price = li.get("net_net_price", net_price * (1 - ae_percent / 100))
+            
             ws2.write(row_idx, 0, li["name"], cell_format)
             ws2.write(row_idx, 1, li.get("sku", ""), cell_format)
             ws2.write(row_idx, 2, li["start_date"], cell_format)
@@ -1677,8 +1746,12 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
             ws2.write(row_idx, 7, li.get("playouts", 0), number_format)
             ws2.write(row_idx, 8, li.get("impressions", 0), number_format)
             ws2.write(row_idx, 9, li.get("cpm", 0), currency_format)
-            ws2.write(row_idx, 10, li.get("gross_price", 0), currency_format)
-            ws2.write(row_idx, 11, len(li.get("selected_stores", [])), number_format)
+            ws2.write(row_idx, 10, gross_price, currency_format)
+            ws2.write(row_idx, 11, discount_percent / 100, percent_format)
+            ws2.write(row_idx, 12, net_price, currency_format)
+            ws2.write(row_idx, 13, ae_percent / 100, percent_format)
+            ws2.write(row_idx, 14, net_net_price, currency_format)
+            ws2.write(row_idx, 15, len(li.get("selected_stores", [])), number_format)
         
         # ===== Stores Sheet =====
         ws3 = workbook.add_worksheet('Stores')

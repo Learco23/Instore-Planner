@@ -11,102 +11,80 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 
 ## Terminology Mapping (User Specification)
 - **Playouts** = Number of ad plays (slot-based calculation, Ausspielungen)
-- **Impressions** = AMC × Playouts (Kontakte/Reichweite)
+- **Impressions** = AMC × Playouts (Kontakte/Reichweite) - EXACT AMC values per store/day/hour
 - **CPM** = Cost per 1000 Impressions (calculated on Impressions, not Playouts)
 - **Gross Price** = (Impressions / 1000) × CPM
 
+## AMC Calculation Formula (VERIFIED March 27, 2026)
+```
+Impressions = Σ(weekly_impressions × selection_ratio × weeks_factor)
+
+Where:
+- weekly_impressions = authoritative total from JSON per store
+- selection_ratio = selected_amc / total_amc_week (what % of week's AMC is selected)
+- weeks_factor = number of occurrences of selected weekdays in campaign period
+
+AMC JSON Structure:
+{
+  "amc": {
+    "1": [h0, h1, ..., h23],  // Monday, 24 hours
+    "2": [...],               // Tuesday
+    ...
+    "7": [...]                // Sunday
+  }
+}
+```
+
 ## Implemented Features
 
-### Core Features (Completed March 27, 2026)
-- ✅ JWT-based authentication
+### Core Features (Completed)
+- ✅ JWT-based authentication with Password Reset
 - ✅ Campaign Builder with Programmatic Guaranteed flag
 - ✅ Line Items with SKU field
 - ✅ Day/Hour targeting (weekly basis)
-- ✅ **Multi-Country Selection at Line Item Level** - Can select DE, AT, TUR in one campaign
-- ✅ **Granular Store Filtering**: Multi-select buttons for City, State, Brand (MediaMarkt/Saturn), Contact Class
-- ✅ **Individual Store Selection**: Checkbox list with all stores after filtering
-- ✅ **Store Search**: Quick text search by name, city, PLZ
+- ✅ Multi-Country Selection at Line Item Level
+- ✅ Granular Store Filtering: Multi-select for City, State, Brand, Contact Class
+- ✅ Individual Store Selection with checkbox list
+- ✅ Store Search: Quick text search by name, city, PLZ
 - ✅ Contact Classes: Class 1 (250k+), Class 2 (200k-250k), Class 3 (100k-200k), Class 4 (0-100k)
 - ✅ CSV import for store selection
 - ✅ JSON inventory import with AMC data
-- ✅ Separate Admin login for Inventory Management
-- ✅ White background dialog (no transparency)
+- ✅ Campaign Archiving (soft delete with restore)
 
-### Multi-Currency Support (NEW - March 27, 2026)
-- ✅ **Currency Settings in Admin Panel**: Separate tab "Währungen & CPM"
-- ✅ **Fixed CPM per Currency**: EUR €23.00, TRY ₺800.00, etc.
-- ✅ **Exchange Rates**: Store exchange rate to EUR for reference
-- ✅ **Quick Add Buttons**: CHF, PLN, HUF, GBP with preset values
-- ✅ **Cannot Delete EUR**: Base currency is protected
+### AMC-Based Impression Calculation (FIXED March 27, 2026)
+- ✅ Uses EXACT AMC values per store/day/hour from imported JSON
+- ✅ weekly_impressions from JSON is ground truth
+- ✅ Proportional calculation: full week = weekly_impressions, partial = proportionally less
+- ✅ requests_per_hour per store from inventory (varies: 48, 60, 72, 99, 198)
+- ✅ Fallback logic for stores without AMC data
 
-### Campaign Archive (NEW - March 27, 2026)
-- ✅ **Tabs**: "Aktiv" and "Archiv" tabs on Campaigns page
-- ✅ **Archive Button**: Move campaigns to archive instead of deleting
-- ✅ **Restore Button**: Bring archived campaigns back to active
-- ✅ **Permanent Delete**: Only from archive view
-- ✅ **Counter Display**: "Aktiv (4)" / "Archiv (0)"
+### Multi-Currency Support
+- ✅ Currency Settings in Admin Panel
+- ✅ Fixed CPM per Currency (no automatic exchange rates)
+- ✅ Quick Add Buttons: CHF, PLN, HUF, GBP
 
-### Calculation Logic (Updated March 27, 2026)
-- ✅ **Playouts** = slots_per_loop × hours × targeting_days × stores
-- ✅ **Impressions** = Playouts × AMC_factor (audience measurement based)
-- ✅ **CPM** calculated on Impressions
-- ✅ Removed "contacts" field from API responses
+### Financial Discount Cascade (NEW March 27, 2026)
+- ✅ Brutto Media (Gross Price)
+- ✅ Rabatt % (Discount)
+- ✅ N/-/- (Net after discount)
+- ✅ AE % (Agency Commission)
+- ✅ N/N/- (Net-Net final price)
 
-### Export Features
-- ✅ **Excel Offer Export** using official MMS template format
-  - "Offer IO" sheet for standard campaigns
-  - "Offer Programmatic Guaranteed" sheet for PG campaigns
-  - Columns: region, Medium, company, Targeting, campaign dates, Spot in Sec, Playouts, Impressions, CPM, Gross Media
-  - Line Items Detail sheet
-  - Stores sheet with all selected stores
-- ✅ Salesforce API structure (prepared for later integration)
+### Excel Export (UPDATED March 27, 2026)
+- ✅ Full discount cascade in export: Brutto → Rabatt % → N/-/- → AE % → N/N/-
+- ✅ "Offer IO" sheet for standard campaigns
+- ✅ "Offer Programmatic Guaranteed" sheet for PG campaigns
+- ✅ Line Items Detail sheet with all pricing tiers
+- ✅ Stores sheet with selected store details
 
-### Admin Features
-- ✅ Password protected admin area (MMS-Admin-2024!)
-- ✅ Store inventory management
-- ✅ Edit store: brand, state, weekly impressions, screen count
-- ✅ Bulk import/delete operations
-- ✅ Country-wise statistics
-- ✅ **Currency Management**: Add/Edit/Delete currencies with CPM values
-
-### UI/UX (Updated March 27, 2026)
-- ✅ Summary section shows:
-  - "IMPRESSIONS" with "AMC × Playouts" sublabel
-  - "PLAYOUTS" with "Ausspielungen" sublabel
-- ✅ Line Item cards show: "X Imp · Y Plays · €Z CPM"
-- ✅ **Granular Store Selection Dialog**:
-  - Country multi-select at top (DE, AT, TUR, etc.)
-  - City multi-select with toggle buttons
-  - State multi-select with toggle buttons
-  - Brand toggle buttons (MediaMarkt/Saturn)
-  - Contact class toggle buttons (K1-K4)
-  - "Alle auswählen" (Select All) button
-  - CSV Import button
-  - Filter reset functionality
-  - **Store Search field**
-  - Store checkbox list with map
-  - **White background, no transparency**
+### Share of Voice (SOV)
+- ✅ SOV = (booked slots / total available slots) × 100
+- ✅ Displayed in campaign summary and line item cards
 
 ## Technical Stack
-- Backend: FastAPI, MongoDB, JWT, openpyxl/xlsxwriter
+- Backend: FastAPI, MongoDB (Motor Async), JWT, openpyxl/xlsxwriter
 - Frontend: React, TailwindCSS, Shadcn UI, Leaflet, Recharts
 - Auth: User JWT + separate Admin JWT
-
-## Pending/Future Tasks
-
-### P0 - Not Started
-- [ ] Salesforce API integration (waiting for credentials from user)
-- [ ] Currency toggle in Campaign Builder (switch between EUR and local currency display)
-
-### P1 - Future
-- [ ] Real-time availability sync
-- [ ] Share of Voice calculation per store/hour
-- [ ] Multi-currency display in exports
-
-### P2 - Nice to Have
-- [ ] Campaign approval workflow
-- [ ] Email notifications
-- [ ] Historical performance dashboard
 
 ## API Endpoints
 
@@ -114,46 +92,91 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 - POST /api/auth/register
 - POST /api/auth/login
 - GET /api/auth/me
+- POST /api/auth/password-reset/request
+- POST /api/auth/password-reset/confirm
 
 ### Campaigns
 - GET/POST /api/campaigns
-- GET /api/campaigns/archived (NEW)
+- GET /api/campaigns/archived
 - GET/PUT/DELETE /api/campaigns/{id}
-- POST /api/campaigns/{id}/archive (NEW)
-- POST /api/campaigns/{id}/restore (NEW)
+- POST /api/campaigns/{id}/archive
+- POST /api/campaigns/{id}/restore
 
 ### Line Items
 - GET/POST /api/line-items
 - GET/PUT/DELETE /api/line-items/{id}
 
-### Stores
-- GET/POST /api/stores
-- GET /api/stores/options (for multi-select dropdowns)
-- POST /api/stores/filter
-
 ### Pricing
 - POST /api/pricing/preview
 
-### Currency Settings (NEW)
-- GET/POST /api/currency-settings
-- PUT /api/currency-settings/{code}
-- DELETE /api/currency-settings/{code}
-
 ### Export
 - GET /api/export/campaign/{id} (Excel download)
-- POST /api/salesforce/sync
 
 ### Admin
 - POST /api/admin/login
-- GET /api/admin/inventory
-- PUT /api/admin/inventory/{id}
 - POST /api/import/stores
 
 ## Test Credentials
 - User: test@example.com / test123
 - Admin: MMS-Admin-2024!
 
-## Test Report
-- Latest: /app/test_reports/iteration_2.json
-- Backend: 100% pass rate
-- Frontend: 100% verified
+## Database Schema
+
+### stores collection
+```json
+{
+  "id": "uuid",
+  "external_id": "SP-001785-G7",
+  "name": "Media Markt Store",
+  "country_id": "uuid",
+  "city": "Berlin",
+  "zip": "10115",
+  "brand": "MediaMarkt|Saturn",
+  "weekly_impressions": 24929,
+  "contact_class": 1-4,
+  "requests_per_hour": 48,
+  "amc_data": { "1": [...], "2": [...], ... },
+  "screen_count": 1
+}
+```
+
+### line_items collection
+```json
+{
+  "id": "uuid",
+  "campaign_id": "uuid",
+  "name": "Line Item Name",
+  "playouts": 14400,
+  "impressions": 121562,
+  "cpm": 23.0,
+  "gross_price": 2795.93,
+  "discount_percent": 15.0,
+  "net_price": 2376.54,
+  "ae_percent": 5.0,
+  "net_net_price": 2257.71,
+  "share_of_voice": 51.9
+}
+```
+
+## Pending/Future Tasks
+
+### P0 - Completed
+- ✅ Exact AMC-based Impression Calculation
+- ✅ Share of Voice (SOV) Calculation
+- ✅ Discount Financials in Excel Export
+
+### P1 - Not Started
+- [ ] Salesforce API integration (waiting for credentials)
+- [ ] Currency toggle in Campaign Builder UI (switch display currency)
+
+### P2 - Nice to Have
+- [ ] Real-time availability sync
+- [ ] Multi-currency display in exports
+- [ ] Campaign approval workflow
+- [ ] Email notifications
+- [ ] Historical performance dashboard
+
+## Test Reports
+- Latest: /app/test_reports/ (if available)
+- Backend API: Verified working
+- Frontend: Verified working
