@@ -32,10 +32,13 @@ export const deleteCustomer = (id) => axios.delete(`${API}/customers/${id}`);
 
 // Campaigns
 export const getCampaigns = (params) => axios.get(`${API}/campaigns`, { params });
+export const getArchivedCampaigns = () => axios.get(`${API}/campaigns/archived`);
 export const getCampaign = (id) => axios.get(`${API}/campaigns/${id}`);
 export const createCampaign = (data) => axios.post(`${API}/campaigns`, data);
 export const updateCampaign = (id, data) => axios.put(`${API}/campaigns/${id}`, data);
 export const deleteCampaign = (id) => axios.delete(`${API}/campaigns/${id}`);
+export const archiveCampaign = (id) => axios.post(`${API}/campaigns/${id}/archive`);
+export const restoreCampaign = (id) => axios.post(`${API}/campaigns/${id}/restore`);
 
 // Line Items
 export const getLineItems = (params) => axios.get(`${API}/line-items`, { params });
@@ -47,6 +50,12 @@ export const deleteLineItem = (id) => axios.delete(`${API}/line-items/${id}`);
 // CPM Settings
 export const getCPMSettings = () => axios.get(`${API}/cpm-settings`);
 export const createCPMSettings = (data) => axios.post(`${API}/cpm-settings`, data);
+
+// Currency Settings
+export const getCurrencySettings = () => axios.get(`${API}/currency-settings`);
+export const createCurrencySettings = (data) => axios.post(`${API}/currency-settings`, data);
+export const updateCurrencySettings = (code, data) => axios.put(`${API}/currency-settings/${code}`, data);
+export const deleteCurrencySettings = (code) => axios.delete(`${API}/currency-settings/${code}`);
 
 // Surcharges
 export const getSurcharges = (params) => axios.get(`${API}/surcharges`, { params });

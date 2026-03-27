@@ -142,6 +142,7 @@ class CampaignCreate(BaseModel):
     end_date: str
     country_id: str
     programmatic_guaranteed: bool = False
+    display_currency: str = "EUR"  # EUR or local currency code
 
 class CampaignResponse(BaseModel):
     id: str
@@ -151,7 +152,8 @@ class CampaignResponse(BaseModel):
     end_date: str
     country_id: str
     programmatic_guaranteed: bool
-    status: str
+    status: str  # draft, active, archived
+    display_currency: str
     created_at: str
 
 class LineItemCreate(BaseModel):
@@ -202,10 +204,28 @@ class LineItemResponse(BaseModel):
 class CPMSettingsCreate(BaseModel):
     country_id: str
     base_cpm_10s: float
+    currency: str = "EUR"  # Currency for this CPM setting
 
 class CPMSettingsResponse(BaseModel):
     id: str
     country_id: str
+    base_cpm_10s: float
+    currency: str
+
+# Currency settings for multi-currency support
+class CurrencySettingsCreate(BaseModel):
+    currency_code: str  # e.g., TRY, CHF, PLN
+    currency_name: str  # e.g., Turkish Lira, Swiss Franc
+    symbol: str  # e.g., ₺, CHF, zł
+    exchange_rate_to_eur: float  # How many units = 1 EUR
+    base_cpm_10s: float  # Fixed CPM for this currency
+
+class CurrencySettingsResponse(BaseModel):
+    id: str
+    currency_code: str
+    currency_name: str
+    symbol: str
+    exchange_rate_to_eur: float
     base_cpm_10s: float
 
 class SurchargeCreate(BaseModel):
@@ -504,7 +524,72 @@ async def create_cpm_settings(settings: CPMSettingsCreate, user: dict = Depends(
 @api_router.get("/cpm-settings", response_model=List[CPMSettingsResponse])
 async def get_cpm_settings(user: dict = Depends(get_current_user)):
     settings = await db.cpm_settings.find({}, {"_id": 0}).to_list(100)
-    return [CPMSettingsResponse(**s) for s in settings]
+    result = []
+    for s in settings:
+        s.setdefault("currency", "EUR")
+        result.append(CPMSettingsResponse(**s))
+    return result
+
+# ============== CURRENCY SETTINGS ==============
+
+@api_router.post("/currency-settings", response_model=CurrencySettingsResponse)
+async def create_currency_settings(settings: CurrencySettingsCreate, user: dict = Depends(get_current_user)):
+    """Create or update currency settings (CPM per currency)"""
+    existing = await db.currency_settings.find_one({"currency_code": settings.currency_code})
+    if existing:
+        await db.currency_settings.update_one(
+            {"currency_code": settings.currency_code}, 
+            {"$set": settings.model_dump()}
+        )
+        return CurrencySettingsResponse(id=existing.get("id", str(uuid.uuid4())), **settings.model_dump())
+    
+    settings_id = str(uuid.uuid4())
+    doc = {"id": settings_id, **settings.model_dump()}
+    await db.currency_settings.insert_one(doc)
+    return CurrencySettingsResponse(**doc)
+
+@api_router.get("/currency-settings", response_model=List[CurrencySettingsResponse])
+async def get_currency_settings(user: dict = Depends(get_current_user)):
+    """Get all currency settings"""
+    settings = await db.currency_settings.find({}, {"_id": 0}).to_list(100)
+    
+    # Add default EUR if not exists
+    has_eur = any(s.get("currency_code") == "EUR" for s in settings)
+    if not has_eur:
+        settings.insert(0, {
+            "id": "default-eur",
+            "currency_code": "EUR",
+            "currency_name": "Euro",
+            "symbol": "€",
+            "exchange_rate_to_eur": 1.0,
+            "base_cpm_10s": 23.0
+        })
+    
+    return [CurrencySettingsResponse(**s) for s in settings]
+
+@api_router.put("/currency-settings/{currency_code}", response_model=CurrencySettingsResponse)
+async def update_currency_settings(currency_code: str, settings: CurrencySettingsCreate, user: dict = Depends(get_current_user)):
+    """Update currency settings"""
+    result = await db.currency_settings.update_one(
+        {"currency_code": currency_code}, 
+        {"$set": settings.model_dump()},
+        upsert=True
+    )
+    updated = await db.currency_settings.find_one({"currency_code": currency_code}, {"_id": 0})
+    if not updated:
+        raise HTTPException(status_code=404, detail="Currency not found")
+    updated.setdefault("id", str(uuid.uuid4()))
+    return CurrencySettingsResponse(**updated)
+
+@api_router.delete("/currency-settings/{currency_code}")
+async def delete_currency_settings(currency_code: str, user: dict = Depends(get_current_user)):
+    """Delete currency settings (cannot delete EUR)"""
+    if currency_code == "EUR":
+        raise HTTPException(status_code=400, detail="Cannot delete EUR base currency")
+    result = await db.currency_settings.delete_one({"currency_code": currency_code})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Currency not found")
+    return {"status": "deleted"}
 
 # ============== SURCHARGES ==============
 
@@ -591,12 +676,32 @@ async def create_campaign(campaign: CampaignCreate, user: dict = Depends(get_cur
     return CampaignResponse(**doc)
 
 @api_router.get("/campaigns", response_model=List[CampaignResponse])
-async def get_campaigns(customer_id: Optional[str] = None, user: dict = Depends(get_current_user)):
-    query = {"customer_id": customer_id} if customer_id else {}
+async def get_campaigns(customer_id: Optional[str] = None, status: Optional[str] = None, user: dict = Depends(get_current_user)):
+    query = {}
+    if customer_id:
+        query["customer_id"] = customer_id
+    # By default, don't show archived campaigns unless explicitly requested
+    if status:
+        query["status"] = status
+    else:
+        query["status"] = {"$ne": "archived"}
+    
     campaigns = await db.campaigns.find(query, {"_id": 0}).to_list(1000)
     result = []
     for c in campaigns:
         c.setdefault("programmatic_guaranteed", False)
+        c.setdefault("display_currency", "EUR")
+        result.append(CampaignResponse(**c))
+    return result
+
+@api_router.get("/campaigns/archived", response_model=List[CampaignResponse])
+async def get_archived_campaigns(user: dict = Depends(get_current_user)):
+    """Get all archived campaigns"""
+    campaigns = await db.campaigns.find({"status": "archived"}, {"_id": 0}).to_list(1000)
+    result = []
+    for c in campaigns:
+        c.setdefault("programmatic_guaranteed", False)
+        c.setdefault("display_currency", "EUR")
         result.append(CampaignResponse(**c))
     return result
 
@@ -606,6 +711,7 @@ async def get_campaign(campaign_id: str, user: dict = Depends(get_current_user))
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
     campaign.setdefault("programmatic_guaranteed", False)
+    campaign.setdefault("display_currency", "EUR")
     return CampaignResponse(**campaign)
 
 @api_router.put("/campaigns/{campaign_id}", response_model=CampaignResponse)
@@ -615,10 +721,34 @@ async def update_campaign(campaign_id: str, campaign: CampaignCreate, user: dict
         raise HTTPException(status_code=404, detail="Campaign not found")
     updated = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
     updated.setdefault("programmatic_guaranteed", False)
+    updated.setdefault("display_currency", "EUR")
     return CampaignResponse(**updated)
+
+@api_router.post("/campaigns/{campaign_id}/archive")
+async def archive_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
+    """Archive a campaign (soft delete)"""
+    result = await db.campaigns.update_one(
+        {"id": campaign_id}, 
+        {"$set": {"status": "archived", "archived_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    return {"status": "archived", "campaign_id": campaign_id}
+
+@api_router.post("/campaigns/{campaign_id}/restore")
+async def restore_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
+    """Restore an archived campaign"""
+    result = await db.campaigns.update_one(
+        {"id": campaign_id}, 
+        {"$set": {"status": "draft"}, "$unset": {"archived_at": ""}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    return {"status": "restored", "campaign_id": campaign_id}
 
 @api_router.delete("/campaigns/{campaign_id}")
 async def delete_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
+    """Permanently delete a campaign (use archive for soft delete)"""
     await db.line_items.delete_many({"campaign_id": campaign_id})
     result = await db.campaigns.delete_one({"id": campaign_id})
     if result.deleted_count == 0:

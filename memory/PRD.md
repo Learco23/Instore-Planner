@@ -25,11 +25,26 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 - ✅ **Multi-Country Selection at Line Item Level** - Can select DE, AT, TUR in one campaign
 - ✅ **Granular Store Filtering**: Multi-select buttons for City, State, Brand (MediaMarkt/Saturn), Contact Class
 - ✅ **Individual Store Selection**: Checkbox list with all stores after filtering
+- ✅ **Store Search**: Quick text search by name, city, PLZ
 - ✅ Contact Classes: Class 1 (250k+), Class 2 (200k-250k), Class 3 (100k-200k), Class 4 (0-100k)
 - ✅ CSV import for store selection
 - ✅ JSON inventory import with AMC data
 - ✅ Separate Admin login for Inventory Management
 - ✅ White background dialog (no transparency)
+
+### Multi-Currency Support (NEW - March 27, 2026)
+- ✅ **Currency Settings in Admin Panel**: Separate tab "Währungen & CPM"
+- ✅ **Fixed CPM per Currency**: EUR €23.00, TRY ₺800.00, etc.
+- ✅ **Exchange Rates**: Store exchange rate to EUR for reference
+- ✅ **Quick Add Buttons**: CHF, PLN, HUF, GBP with preset values
+- ✅ **Cannot Delete EUR**: Base currency is protected
+
+### Campaign Archive (NEW - March 27, 2026)
+- ✅ **Tabs**: "Aktiv" and "Archiv" tabs on Campaigns page
+- ✅ **Archive Button**: Move campaigns to archive instead of deleting
+- ✅ **Restore Button**: Bring archived campaigns back to active
+- ✅ **Permanent Delete**: Only from archive view
+- ✅ **Counter Display**: "Aktiv (4)" / "Archiv (0)"
 
 ### Calculation Logic (Updated March 27, 2026)
 - ✅ **Playouts** = slots_per_loop × hours × targeting_days × stores
@@ -52,6 +67,7 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 - ✅ Edit store: brand, state, weekly impressions, screen count
 - ✅ Bulk import/delete operations
 - ✅ Country-wise statistics
+- ✅ **Currency Management**: Add/Edit/Delete currencies with CPM values
 
 ### UI/UX (Updated March 27, 2026)
 - ✅ Summary section shows:
@@ -67,6 +83,7 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
   - "Alle auswählen" (Select All) button
   - CSV Import button
   - Filter reset functionality
+  - **Store Search field**
   - Store checkbox list with map
   - **White background, no transparency**
 
@@ -79,11 +96,12 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 
 ### P0 - Not Started
 - [ ] Salesforce API integration (waiting for credentials from user)
+- [ ] Currency toggle in Campaign Builder (switch between EUR and local currency display)
 
 ### P1 - Future
 - [ ] Real-time availability sync
 - [ ] Share of Voice calculation per store/hour
-- [ ] Multi-currency support for non-EUR countries
+- [ ] Multi-currency display in exports
 
 ### P2 - Nice to Have
 - [ ] Campaign approval workflow
@@ -99,7 +117,10 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 
 ### Campaigns
 - GET/POST /api/campaigns
+- GET /api/campaigns/archived (NEW)
 - GET/PUT/DELETE /api/campaigns/{id}
+- POST /api/campaigns/{id}/archive (NEW)
+- POST /api/campaigns/{id}/restore (NEW)
 
 ### Line Items
 - GET/POST /api/line-items
@@ -112,6 +133,11 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 
 ### Pricing
 - POST /api/pricing/preview
+
+### Currency Settings (NEW)
+- GET/POST /api/currency-settings
+- PUT /api/currency-settings/{code}
+- DELETE /api/currency-settings/{code}
 
 ### Export
 - GET /api/export/campaign/{id} (Excel download)
@@ -129,5 +155,5 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 
 ## Test Report
 - Latest: /app/test_reports/iteration_2.json
-- Backend: 100% pass rate (11/11 tests)
+- Backend: 100% pass rate
 - Frontend: 100% verified
