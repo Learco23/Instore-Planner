@@ -109,11 +109,16 @@ const CampaignBuilderPage = () => {
     selected_days: [1, 2, 3, 4, 5, 6],
     selected_hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
     selected_stores: [],
+    filter_countries: [],  // NEW: Multi-country selection at line item level
     filter_cities: [],
     filter_states: [],
     filter_brands: [],
     filter_contact_classes: []
   });
+  
+  // All stores from all countries for line item selection
+  const [allStores, setAllStores] = useState([]);
+  const [allStoreOptions, setAllStoreOptions] = useState({ cities: [], states: [], brands: [] });
 
   useEffect(() => {
     fetchInitialData();
@@ -131,6 +136,20 @@ const CampaignBuilderPage = () => {
       fetchStoreOptions(campaign.country_id);
     }
   }, [campaign.country_id]);
+
+  // Fetch all stores when line item dialog opens (for multi-country selection)
+  useEffect(() => {
+    if (showLineItem && countries.length > 0) {
+      fetchAllStoresForLineItem();
+    }
+  }, [showLineItem, countries]);
+
+  // Update store options when country filter changes in line item
+  useEffect(() => {
+    if (lineItemForm.filter_countries.length > 0) {
+      updateStoreOptionsForSelectedCountries();
+    }
+  }, [lineItemForm.filter_countries, allStores]);
 
   const fetchInitialData = async () => {
     try {
@@ -189,6 +208,30 @@ const CampaignBuilderPage = () => {
     }
   };
 
+  // Fetch all stores from all countries for line item selection
+  const fetchAllStoresForLineItem = async () => {
+    try {
+      const response = await getStores({});  // No country filter = all stores
+      setAllStores(response.data);
+    } catch (error) {
+      console.error('Alle Stores konnten nicht geladen werden', error);
+    }
+  };
+
+  // Update store options based on selected countries in line item
+  const updateStoreOptionsForSelectedCountries = () => {
+    const selectedCountryIds = lineItemForm.filter_countries;
+    const filteredStores = selectedCountryIds.length > 0 
+      ? allStores.filter(s => selectedCountryIds.includes(s.country_id))
+      : allStores;
+    
+    const cities = [...new Set(filteredStores.map(s => s.city).filter(Boolean))].sort();
+    const states = [...new Set(filteredStores.map(s => s.state).filter(Boolean))].sort();
+    const brands = [...new Set(filteredStores.map(s => s.brand).filter(Boolean))].sort();
+    
+    setAllStoreOptions({ cities, states, brands });
+  };
+
   const handleSaveCampaign = async () => {
     if (!campaign.name || !campaign.customer_id || !campaign.country_id || !campaign.start_date || !campaign.end_date) {
       toast.error('Bitte alle Pflichtfelder ausfüllen');
@@ -236,7 +279,13 @@ const CampaignBuilderPage = () => {
   };
 
   const getFilteredStores = () => {
-    let filtered = stores;
+    // Use allStores for line item (multi-country), or campaign stores as fallback
+    let filtered = allStores.length > 0 ? allStores : stores;
+    
+    // Filter by selected countries (line item level)
+    if (lineItemForm.filter_countries.length > 0) {
+      filtered = filtered.filter(s => lineItemForm.filter_countries.includes(s.country_id));
+    }
     if (lineItemForm.filter_cities.length > 0) {
       filtered = filtered.filter(s => lineItemForm.filter_cities.includes(s.city));
     }
@@ -312,6 +361,7 @@ const CampaignBuilderPage = () => {
       selected_days: lineItem.selected_days || [1, 2, 3, 4, 5, 6],
       selected_hours: lineItem.selected_hours || [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
       selected_stores: lineItem.selected_stores || [],
+      filter_countries: lineItem.filter_countries || (campaign.country_id ? [campaign.country_id] : []),
       filter_cities: lineItem.filter_cities || [],
       filter_states: lineItem.filter_states || [],
       filter_brands: lineItem.filter_brands || [],
@@ -332,6 +382,7 @@ const CampaignBuilderPage = () => {
       selected_days: [1, 2, 3, 4, 5, 6],
       selected_hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
       selected_stores: [],
+      filter_countries: campaign.country_id ? [campaign.country_id] : [],  // Default to campaign country
       filter_cities: [],
       filter_states: [],
       filter_brands: [],
@@ -681,11 +732,11 @@ const CampaignBuilderPage = () => {
 
       {/* Line Item Dialog */}
       <Dialog open={showLineItem} onOpenChange={setShowLineItem}>
-        <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[950px] max-h-[90vh] overflow-y-auto bg-white">
           <DialogHeader>
             <DialogTitle style={{ fontFamily: 'Manrope' }}>{editingLineItem ? 'Line Item bearbeiten' : 'Neues Line Item'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 pt-4">
+          <div className="space-y-4 pt-4 bg-white">
             {/* Basic Info */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-2">
@@ -783,88 +834,118 @@ const CampaignBuilderPage = () => {
               </div>
             </div>
 
-            {/* Store Filters - Granular Multi-Select */}
-            <div className="space-y-4 p-4 bg-[#F9FAFB] rounded-sm">
+            {/* Store Selection - Full Granular Multi-Select */}
+            <div className="space-y-4 p-4 bg-white border border-[#E5E7EB] rounded-sm">
               <div className="flex items-center justify-between">
-                <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Store-Auswahl (Granular)</Label>
+                <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#0A0A0A]">Store-Auswahl</Label>
                 <div className="flex gap-2">
                   <input type="file" ref={fileInputRef} accept=".csv,.xlsx,.xls" onChange={handleCsvImport} className="hidden" />
-                  <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="rounded-sm h-8">
+                  <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="rounded-sm h-8 bg-white">
                     <Upload className="w-3 h-3 mr-1" /> CSV Import
                   </Button>
-                  <Button variant="outline" size="sm" onClick={selectAllFilteredStores} className="rounded-sm h-8">
+                  <Button variant="outline" size="sm" onClick={selectAllFilteredStores} className="rounded-sm h-8 bg-white">
                     <CheckSquare className="w-3 h-3 mr-1" /> Alle auswählen
                   </Button>
                 </div>
               </div>
 
-              {/* City Multi-Select */}
-              <div className="space-y-2">
-                <Label className="text-xs text-[#5E6470] font-medium">Städte auswählen ({lineItemForm.filter_cities.length} gewählt)</Label>
-                <div className="max-h-[120px] overflow-y-auto border border-[#E5E7EB] rounded-sm bg-white p-2">
-                  <div className="flex flex-wrap gap-1">
-                    {storeOptions.cities?.slice(0, 100).map((city) => (
-                      <button
-                        key={city}
-                        onClick={() => {
-                          const current = lineItemForm.filter_cities;
-                          if (current.includes(city)) {
-                            setLineItemForm({ ...lineItemForm, filter_cities: current.filter(c => c !== city) });
-                          } else {
-                            setLineItemForm({ ...lineItemForm, filter_cities: [...current, city] });
-                          }
-                        }}
-                        className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
-                          lineItemForm.filter_cities.includes(city)
-                            ? 'bg-[#DF0000] text-white'
-                            : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#DF0000]'
-                        }`}
-                      >
-                        {city}
-                      </button>
-                    ))}
-                    {(!storeOptions.cities || storeOptions.cities.length === 0) && (
-                      <p className="text-xs text-[#5E6470]">Keine Städte verfügbar. Land auswählen und Inventar importieren.</p>
-                    )}
-                  </div>
+              {/* Country Multi-Select (TOP LEVEL) */}
+              <div className="space-y-2 p-3 bg-[#F9FAFB] rounded-sm">
+                <Label className="text-xs text-[#5E6470] font-semibold">LÄNDER AUSWÄHLEN ({lineItemForm.filter_countries.length} gewählt)</Label>
+                <div className="flex flex-wrap gap-2">
+                  {countries.map((country) => (
+                    <button
+                      key={country.id}
+                      onClick={() => {
+                        const current = lineItemForm.filter_countries;
+                        if (current.includes(country.id)) {
+                          setLineItemForm({ ...lineItemForm, filter_countries: current.filter(c => c !== country.id) });
+                        } else {
+                          setLineItemForm({ ...lineItemForm, filter_countries: [...current, country.id] });
+                        }
+                      }}
+                      className={`px-3 py-2 rounded text-sm font-medium transition-colors ${
+                        lineItemForm.filter_countries.includes(country.id)
+                          ? 'bg-[#DF0000] text-white'
+                          : 'bg-white border border-[#E5E7EB] text-[#5E6470] hover:border-[#DF0000]'
+                      }`}
+                    >
+                      {country.code} - {country.name}
+                    </button>
+                  ))}
+                  {countries.length === 0 && (
+                    <p className="text-xs text-[#5E6470]">Keine Länder verfügbar. Bitte Inventar importieren.</p>
+                  )}
                 </div>
-                {lineItemForm.filter_cities.length > 0 && (
-                  <Button variant="ghost" size="sm" className="text-xs h-6 text-[#DF0000]" onClick={() => setLineItemForm({ ...lineItemForm, filter_cities: [] })}>
-                    Städte-Filter zurücksetzen
-                  </Button>
-                )}
               </div>
 
-              {/* Quick Filters Row */}
-              <div className="grid grid-cols-3 gap-4">
+              {/* Filter Row: City, State, Brand, Contact Class */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Cities */}
                 <div className="space-y-2">
-                  <Label className="text-xs text-[#5E6470]">Bundesland</Label>
-                  <div className="flex flex-wrap gap-1">
-                    {storeOptions.states?.slice(0, 20).map((state) => (
-                      <button
-                        key={state}
-                        onClick={() => {
-                          const current = lineItemForm.filter_states;
-                          if (current.includes(state)) {
-                            setLineItemForm({ ...lineItemForm, filter_states: current.filter(s => s !== state) });
-                          } else {
-                            setLineItemForm({ ...lineItemForm, filter_states: [...current, state] });
-                          }
-                        }}
-                        className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
-                          lineItemForm.filter_states.includes(state)
-                            ? 'bg-[#0055FF] text-white'
-                            : 'bg-white border border-[#E5E7EB] text-[#5E6470] hover:border-[#0055FF]'
-                        }`}
-                      >
-                        {state}
-                      </button>
-                    ))}
+                  <Label className="text-xs text-[#5E6470]">Städte ({lineItemForm.filter_cities.length})</Label>
+                  <div className="max-h-[100px] overflow-y-auto border border-[#E5E7EB] rounded-sm bg-white p-2">
+                    <div className="flex flex-wrap gap-1">
+                      {(allStoreOptions.cities || storeOptions.cities || []).slice(0, 50).map((city) => (
+                        <button
+                          key={city}
+                          onClick={() => {
+                            const current = lineItemForm.filter_cities;
+                            if (current.includes(city)) {
+                              setLineItemForm({ ...lineItemForm, filter_cities: current.filter(c => c !== city) });
+                            } else {
+                              setLineItemForm({ ...lineItemForm, filter_cities: [...current, city] });
+                            }
+                          }}
+                          className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+                            lineItemForm.filter_cities.includes(city)
+                              ? 'bg-[#DF0000] text-white'
+                              : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#DF0000]'
+                          }`}
+                        >
+                          {city}
+                        </button>
+                      ))}
+                      {(allStoreOptions.cities || storeOptions.cities || []).length === 0 && (
+                        <p className="text-xs text-[#5E6470]">Land wählen</p>
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {/* States */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Bundesland ({lineItemForm.filter_states.length})</Label>
+                  <div className="max-h-[100px] overflow-y-auto border border-[#E5E7EB] rounded-sm bg-white p-2">
+                    <div className="flex flex-wrap gap-1">
+                      {(allStoreOptions.states || storeOptions.states || []).map((state) => (
+                        <button
+                          key={state}
+                          onClick={() => {
+                            const current = lineItemForm.filter_states;
+                            if (current.includes(state)) {
+                              setLineItemForm({ ...lineItemForm, filter_states: current.filter(s => s !== state) });
+                            } else {
+                              setLineItemForm({ ...lineItemForm, filter_states: [...current, state] });
+                            }
+                          }}
+                          className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+                            lineItemForm.filter_states.includes(state)
+                              ? 'bg-[#0055FF] text-white'
+                              : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#0055FF]'
+                          }`}
+                        >
+                          {state}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Brands */}
                 <div className="space-y-2">
                   <Label className="text-xs text-[#5E6470]">Marke</Label>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-2 p-2 border border-[#E5E7EB] rounded-sm bg-white">
                     {['MediaMarkt', 'Saturn'].map((brand) => (
                       <button
                         key={brand}
@@ -876,10 +957,10 @@ const CampaignBuilderPage = () => {
                             setLineItemForm({ ...lineItemForm, filter_brands: [...current, brand] });
                           }
                         }}
-                        className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
+                        className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
                           lineItemForm.filter_brands.includes(brand)
                             ? 'bg-[#10B981] text-white'
-                            : 'bg-white border border-[#E5E7EB] text-[#5E6470] hover:border-[#10B981]'
+                            : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#10B981]'
                         }`}
                       >
                         {brand}
@@ -887,9 +968,11 @@ const CampaignBuilderPage = () => {
                     ))}
                   </div>
                 </div>
+
+                {/* Contact Class */}
                 <div className="space-y-2">
                   <Label className="text-xs text-[#5E6470]">Kontaktklasse</Label>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-2 p-2 border border-[#E5E7EB] rounded-sm bg-white">
                     {CONTACT_CLASSES.map((cc) => (
                       <button
                         key={cc.value}
@@ -901,10 +984,10 @@ const CampaignBuilderPage = () => {
                             setLineItemForm({ ...lineItemForm, filter_contact_classes: [...current, cc.value] });
                           }
                         }}
-                        className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+                        className={`px-2 py-1.5 rounded text-xs font-medium transition-colors ${
                           lineItemForm.filter_contact_classes.includes(cc.value)
                             ? 'bg-[#8B5CF6] text-white'
-                            : 'bg-white border border-[#E5E7EB] text-[#5E6470] hover:border-[#8B5CF6]'
+                            : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#8B5CF6]'
                         }`}
                       >
                         K{cc.value}
@@ -914,19 +997,21 @@ const CampaignBuilderPage = () => {
                 </div>
               </div>
 
+              {/* Filter Summary & Reset */}
               <div className="flex items-center justify-between pt-2 border-t border-[#E5E7EB]">
-                <p className="text-xs text-[#5E6470]">
+                <p className="text-sm text-[#0A0A0A]">
                   <strong>{lineItemForm.selected_stores.length > 0 
                     ? `${lineItemForm.selected_stores.length} Stores manuell ausgewählt`
                     : `${getFilteredStores().length} Stores nach Filter`}</strong>
                 </p>
-                {(lineItemForm.filter_cities.length > 0 || lineItemForm.filter_states.length > 0 || lineItemForm.filter_brands.length > 0 || lineItemForm.filter_contact_classes.length > 0) && (
+                {(lineItemForm.filter_countries.length > 0 || lineItemForm.filter_cities.length > 0 || lineItemForm.filter_states.length > 0 || lineItemForm.filter_brands.length > 0 || lineItemForm.filter_contact_classes.length > 0) && (
                   <Button 
                     variant="ghost" 
                     size="sm" 
                     className="text-xs h-6 text-[#EF4444]" 
                     onClick={() => setLineItemForm({ 
                       ...lineItemForm, 
+                      filter_countries: [],
                       filter_cities: [], 
                       filter_states: [], 
                       filter_brands: [], 
@@ -940,33 +1025,45 @@ const CampaignBuilderPage = () => {
               </div>
             </div>
 
-            {/* Store Map & List */}
-            {stores.length > 0 && (
+            {/* Store List with Checkboxes (always visible) */}
+            <div className="space-y-2 p-4 bg-white border border-[#E5E7EB] rounded-sm">
+              <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#0A0A0A]">
+                Stores auswählen ({lineItemForm.selected_stores.length} von {getFilteredStores().length} ausgewählt)
+              </Label>
+              
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="h-[250px] border border-[#E5E7EB] rounded-sm overflow-hidden">
-                  <StoreMap stores={getFilteredStores()} selectedStores={lineItemForm.selected_stores} onStoreSelect={handleStoreSelection} />
-                </div>
-                <div className="max-h-[250px] overflow-y-auto border border-[#E5E7EB] rounded-sm">
-                  {getFilteredStores().slice(0, 50).map((store) => (
-                    <label key={store.id} className="flex items-center gap-2 p-2 hover:bg-[#F9FAFB] cursor-pointer border-b border-[#E5E7EB] last:border-0">
-                      <input
-                        type="checkbox"
-                        checked={lineItemForm.selected_stores.includes(store.id)}
-                        onChange={() => handleStoreSelection(store.id)}
-                        className="rounded border-[#E5E7EB]"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <span className="text-sm truncate block">{store.name}</span>
-                        <span className="text-xs text-[#5E6470]">{store.city} · {store.brand} · Class {store.contact_class}</span>
-                      </div>
-                    </label>
-                  ))}
-                  {getFilteredStores().length > 50 && (
-                    <p className="p-2 text-xs text-[#5E6470] text-center">... und {getFilteredStores().length - 50} weitere</p>
+                {/* Store Map */}
+                {getFilteredStores().length > 0 && (
+                  <div className="h-[200px] border border-[#E5E7EB] rounded-sm overflow-hidden">
+                    <StoreMap stores={getFilteredStores()} selectedStores={lineItemForm.selected_stores} onStoreSelect={handleStoreSelection} />
+                  </div>
+                )}
+                
+                {/* Store Checkbox List */}
+                <div className="max-h-[200px] overflow-y-auto border border-[#E5E7EB] rounded-sm bg-white">
+                  {getFilteredStores().length === 0 ? (
+                    <div className="p-4 text-center text-sm text-[#5E6470]">
+                      Keine Stores gefunden. Bitte Land auswählen oder Filter anpassen.
+                    </div>
+                  ) : (
+                    getFilteredStores().map((store) => (
+                      <label key={store.id} className="flex items-center gap-2 p-2 hover:bg-[#F9FAFB] cursor-pointer border-b border-[#E5E7EB] last:border-0">
+                        <input
+                          type="checkbox"
+                          checked={lineItemForm.selected_stores.includes(store.id)}
+                          onChange={() => handleStoreSelection(store.id)}
+                          className="rounded border-[#E5E7EB] text-[#DF0000] focus:ring-[#DF0000]"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <span className="text-sm font-medium truncate block">{store.name}</span>
+                          <span className="text-xs text-[#5E6470]">{store.city} · {store.brand} · K{store.contact_class}</span>
+                        </div>
+                      </label>
+                    ))
                   )}
                 </div>
               </div>
-            )}
+            </div>
 
             <div className="flex justify-end gap-2 pt-4">
               <Button variant="outline" onClick={() => setShowLineItem(false)} className="rounded-sm">Abbrechen</Button>

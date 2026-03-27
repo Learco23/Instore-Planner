@@ -22,11 +22,14 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 - ✅ Campaign Builder with Programmatic Guaranteed flag
 - ✅ Line Items with SKU field
 - ✅ Day/Hour targeting (weekly basis)
+- ✅ **Multi-Country Selection at Line Item Level** - Can select DE, AT, TUR in one campaign
 - ✅ **Granular Store Filtering**: Multi-select buttons for City, State, Brand (MediaMarkt/Saturn), Contact Class
+- ✅ **Individual Store Selection**: Checkbox list with all stores after filtering
 - ✅ Contact Classes: Class 1 (250k+), Class 2 (200k-250k), Class 3 (100k-200k), Class 4 (0-100k)
 - ✅ CSV import for store selection
 - ✅ JSON inventory import with AMC data
 - ✅ Separate Admin login for Inventory Management
+- ✅ White background dialog (no transparency)
 
 ### Calculation Logic (Updated March 27, 2026)
 - ✅ **Playouts** = slots_per_loop × hours × targeting_days × stores
@@ -56,6 +59,7 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
   - "PLAYOUTS" with "Ausspielungen" sublabel
 - ✅ Line Item cards show: "X Imp · Y Plays · €Z CPM"
 - ✅ **Granular Store Selection Dialog**:
+  - Country multi-select at top (DE, AT, TUR, etc.)
   - City multi-select with toggle buttons
   - State multi-select with toggle buttons
   - Brand toggle buttons (MediaMarkt/Saturn)
@@ -63,6 +67,8 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
   - "Alle auswählen" (Select All) button
   - CSV Import button
   - Filter reset functionality
+  - Store checkbox list with map
+  - **White background, no transparency**
 
 ## Technical Stack
 - Backend: FastAPI, MongoDB, JWT, openpyxl/xlsxwriter
