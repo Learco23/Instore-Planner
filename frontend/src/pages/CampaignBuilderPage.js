@@ -114,6 +114,7 @@ const CampaignBuilderPage = () => {
     filter_countries: [],  // Multi-country selection at line item level
     filter_cities: [],
     filter_states: [],
+    filter_zips: [],
     filter_brands: [],
     filter_contact_classes: [],
     // Discount structure
@@ -335,8 +336,16 @@ const CampaignBuilderPage = () => {
     }
     
     // Use campaign dates as fallback if not set
-    const startDate = lineItemForm.start_date || campaign.start_date;
-    const endDate = lineItemForm.end_date || campaign.end_date;
+    let startDate = lineItemForm.start_date;
+    let endDate = lineItemForm.end_date;
+    
+    // If dates are null, use campaign dates
+    if (!startDate && campaign?.start_date) {
+      startDate = campaign.start_date;
+    }
+    if (!endDate && campaign?.end_date) {
+      endDate = campaign.end_date;
+    }
     
     if (!startDate || !endDate) {
       toast.error('Bitte Start- und Enddatum auswählen');
@@ -349,13 +358,34 @@ const CampaignBuilderPage = () => {
         ? lineItemForm.selected_stores 
         : filteredStores.map(s => s.id);
 
+      // Format dates properly
+      let formattedStartDate, formattedEndDate;
+      
+      if (typeof startDate === 'string') {
+        formattedStartDate = startDate;
+      } else if (startDate instanceof Date) {
+        formattedStartDate = format(startDate, 'yyyy-MM-dd');
+      } else {
+        formattedStartDate = format(new Date(startDate), 'yyyy-MM-dd');
+      }
+      
+      if (typeof endDate === 'string') {
+        formattedEndDate = endDate;
+      } else if (endDate instanceof Date) {
+        formattedEndDate = format(endDate, 'yyyy-MM-dd');
+      } else {
+        formattedEndDate = format(new Date(endDate), 'yyyy-MM-dd');
+      }
+
       const payload = {
         ...lineItemForm,
         campaign_id: id,
-        start_date: typeof startDate === 'string' ? startDate : format(startDate, 'yyyy-MM-dd'),
-        end_date: typeof endDate === 'string' ? endDate : format(endDate, 'yyyy-MM-dd'),
+        start_date: formattedStartDate,
+        end_date: formattedEndDate,
         selected_stores: storeIds
       };
+
+      console.log('Saving line item with payload:', payload);
 
       if (editingLineItem) {
         const response = await updateLineItem(editingLineItem.id, payload);
@@ -371,7 +401,8 @@ const CampaignBuilderPage = () => {
       resetLineItemForm();
     } catch (error) {
       console.error('Save error:', error);
-      toast.error('Line Item konnte nicht gespeichert werden');
+      console.error('Error response:', error.response?.data);
+      toast.error(error.response?.data?.detail || 'Line Item konnte nicht gespeichert werden');
     }
   };
 
@@ -401,6 +432,7 @@ const CampaignBuilderPage = () => {
       filter_countries: lineItem.filter_countries || (campaign.country_id ? [campaign.country_id] : []),
       filter_cities: lineItem.filter_cities || [],
       filter_states: lineItem.filter_states || [],
+      filter_zips: lineItem.filter_zips || [],
       filter_brands: lineItem.filter_brands || [],
       filter_contact_classes: lineItem.filter_contact_classes || [],
       discount_percent: lineItem.discount_percent || 0,
@@ -414,19 +446,31 @@ const CampaignBuilderPage = () => {
 
   const resetLineItemForm = () => {
     setEditingLineItem(null);
+    // Parse campaign dates - they could be strings or Date objects
+    let startDate = null;
+    let endDate = null;
+    
+    if (campaign?.start_date) {
+      startDate = typeof campaign.start_date === 'string' ? new Date(campaign.start_date) : campaign.start_date;
+    }
+    if (campaign?.end_date) {
+      endDate = typeof campaign.end_date === 'string' ? new Date(campaign.end_date) : campaign.end_date;
+    }
+    
     setLineItemForm({
       name: '',
       sku: '',
       type: 'standard',
-      start_date: campaign.start_date,
-      end_date: campaign.end_date,
+      start_date: startDate,
+      end_date: endDate,
       spot_length: 10,
       selected_days: [1, 2, 3, 4, 5, 6],
       selected_hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
       selected_stores: [],
-      filter_countries: campaign.country_id ? [campaign.country_id] : [],  // Default to campaign country
+      filter_countries: campaign?.country_id ? [campaign.country_id] : [],
       filter_cities: [],
       filter_states: [],
+      filter_zips: [],
       filter_brands: [],
       filter_contact_classes: [],
       discount_percent: 0,
