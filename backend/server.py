@@ -203,14 +203,16 @@ class LineItemResponse(BaseModel):
 
 class CPMSettingsCreate(BaseModel):
     country_id: str
-    base_cpm_10s: float
-    currency: str = "EUR"  # Currency for this CPM setting
+    base_cpm_10s_eur: float  # Fixed CPM in EUR
+    base_cpm_10s_local: float  # Fixed CPM in local/national currency
+    local_currency: str = "EUR"  # Local currency code (EUR, TRY, CHF, etc.)
 
 class CPMSettingsResponse(BaseModel):
     id: str
     country_id: str
-    base_cpm_10s: float
-    currency: str
+    base_cpm_10s_eur: float
+    base_cpm_10s_local: float
+    local_currency: str
 
 # Currency settings for multi-currency support
 class CurrencySettingsCreate(BaseModel):
@@ -511,6 +513,7 @@ async def delete_customer(customer_id: str, user: dict = Depends(get_current_use
 
 @api_router.post("/cpm-settings", response_model=CPMSettingsResponse)
 async def create_cpm_settings(settings: CPMSettingsCreate, user: dict = Depends(get_current_user)):
+    """Create or update CPM settings for a country (EUR + local currency)"""
     existing = await db.cpm_settings.find_one({"country_id": settings.country_id})
     if existing:
         await db.cpm_settings.update_one({"country_id": settings.country_id}, {"$set": settings.model_dump()})
@@ -523,12 +526,38 @@ async def create_cpm_settings(settings: CPMSettingsCreate, user: dict = Depends(
 
 @api_router.get("/cpm-settings", response_model=List[CPMSettingsResponse])
 async def get_cpm_settings(user: dict = Depends(get_current_user)):
+    """Get CPM settings for all countries"""
     settings = await db.cpm_settings.find({}, {"_id": 0}).to_list(100)
     result = []
     for s in settings:
-        s.setdefault("currency", "EUR")
+        # Migrate old format to new format
+        if "base_cpm_10s" in s and "base_cpm_10s_eur" not in s:
+            s["base_cpm_10s_eur"] = s.get("base_cpm_10s", 23.0)
+            s["base_cpm_10s_local"] = s.get("base_cpm_10s", 23.0)
+            s["local_currency"] = s.get("currency", "EUR")
+        s.setdefault("base_cpm_10s_eur", 23.0)
+        s.setdefault("base_cpm_10s_local", 23.0)
+        s.setdefault("local_currency", "EUR")
         result.append(CPMSettingsResponse(**s))
     return result
+
+@api_router.get("/cpm-settings/{country_id}", response_model=CPMSettingsResponse)
+async def get_cpm_settings_by_country(country_id: str, user: dict = Depends(get_current_user)):
+    """Get CPM settings for a specific country"""
+    settings = await db.cpm_settings.find_one({"country_id": country_id}, {"_id": 0})
+    if not settings:
+        # Return default settings
+        return CPMSettingsResponse(
+            id="default",
+            country_id=country_id,
+            base_cpm_10s_eur=23.0,
+            base_cpm_10s_local=23.0,
+            local_currency="EUR"
+        )
+    settings.setdefault("base_cpm_10s_eur", settings.get("base_cpm_10s", 23.0))
+    settings.setdefault("base_cpm_10s_local", settings.get("base_cpm_10s", 23.0))
+    settings.setdefault("local_currency", "EUR")
+    return CPMSettingsResponse(**settings)
 
 # ============== CURRENCY SETTINGS ==============
 

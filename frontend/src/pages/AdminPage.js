@@ -139,19 +139,24 @@ const AdminPage = () => {
     }
   };
 
-  // CPM handlers
-  const handleSaveCPM = async (countryId, baseCpm) => {
+  // CPM handlers - now supports EUR + local currency
+  const handleSaveCPM = async (countryId, cpmEur, cpmLocal, localCurrency) => {
     try {
-      const response = await createCPMSettings({ country_id: countryId, base_cpm_10s: parseFloat(baseCpm) });
+      const response = await createCPMSettings({ 
+        country_id: countryId, 
+        base_cpm_10s_eur: parseFloat(cpmEur),
+        base_cpm_10s_local: parseFloat(cpmLocal),
+        local_currency: localCurrency
+      });
       const existing = cpmSettings.find(c => c.country_id === countryId);
       if (existing) {
         setCpmSettings(cpmSettings.map(c => c.country_id === countryId ? response.data : c));
       } else {
         setCpmSettings([...cpmSettings, response.data]);
       }
-      toast.success('CPM settings saved');
+      toast.success('CPM-Einstellungen gespeichert');
     } catch (error) {
-      toast.error('Failed to save CPM settings');
+      toast.error('Speichern fehlgeschlagen');
     }
   };
 
@@ -526,31 +531,45 @@ const AdminPage = () => {
           </Card>
         </TabsContent>
 
-        {/* CPM & Pricing Tab */}
+        {/* CPM per Country Tab - EUR + Local Currency */}
         <TabsContent value="pricing">
           <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
             <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>CPM Settings</CardTitle>
-              <p className="text-sm text-[#5E6470]">Set base CPM (10 seconds) for each country</p>
+              <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>CPM pro Land</CardTitle>
+              <p className="text-sm text-[#5E6470]">Fixe CPM-Werte in EUR und Landeswährung (keine Umrechnung)</p>
             </CardHeader>
             <CardContent>
               {countries.length === 0 ? (
                 <div className="text-center py-8 text-[#5E6470]">
-                  <p>Add countries first to configure CPM settings</p>
+                  <p>Zuerst Länder hinzufügen, um CPM zu konfigurieren</p>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {countries.map((country) => {
-                    const settings = cpmSettings.find(c => c.country_id === country.id);
-                    return (
-                      <CPMRow 
-                        key={country.id} 
-                        country={country} 
-                        currentCpm={settings?.base_cpm_10s || 0}
-                        onSave={(value) => handleSaveCPM(country.id, value)}
-                      />
-                    );
-                  })}
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] bg-[#F9FAFB]">
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Land</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">CPM in EUR (10s)</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Landeswährung</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">CPM in Lokal (10s)</th>
+                        <th className="text-right py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Speichern</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {countries.map((country) => {
+                        const settings = cpmSettings.find(c => c.country_id === country.id);
+                        return (
+                          <CPMRowDual 
+                            key={country.id} 
+                            country={country} 
+                            settings={settings}
+                            currencySettings={currencySettings}
+                            onSave={handleSaveCPM}
+                          />
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </CardContent>
@@ -1047,6 +1066,92 @@ const AdminPage = () => {
 };
 
 // CPM Row Component
+// CPM Row Component with EUR + Local Currency (NO conversion, fixed values)
+const CPMRowDual = ({ country, settings, currencySettings, onSave }) => {
+  const [cpmEur, setCpmEur] = useState(settings?.base_cpm_10s_eur || 23.0);
+  const [cpmLocal, setCpmLocal] = useState(settings?.base_cpm_10s_local || 23.0);
+  const [localCurrency, setLocalCurrency] = useState(settings?.local_currency || country.currency || 'EUR');
+  const [saving, setSaving] = useState(false);
+
+  // Get currency symbol
+  const getCurrencySymbol = (code) => {
+    const curr = currencySettings?.find(c => c.currency_code === code);
+    if (curr) return curr.symbol;
+    const symbols = { EUR: '€', TRY: '₺', CHF: 'CHF', PLN: 'zł', HUF: 'Ft', GBP: '£', USD: '$' };
+    return symbols[code] || code;
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(country.id, cpmEur, cpmLocal, localCurrency);
+    setSaving(false);
+  };
+
+  const isEuroCountry = localCurrency === 'EUR';
+
+  return (
+    <tr className="border-b border-[#E5E7EB] hover:bg-[#F9FAFB]">
+      <td className="py-3 px-4">
+        <p className="font-medium">{country.name}</p>
+        <p className="text-xs text-[#5E6470]">{country.code}</p>
+      </td>
+      <td className="py-3 px-4">
+        <div className="relative w-28">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6470]">€</span>
+          <Input
+            type="number"
+            step="0.01"
+            value={cpmEur}
+            onChange={(e) => setCpmEur(parseFloat(e.target.value) || 0)}
+            className="pl-7 rounded-sm h-9"
+          />
+        </div>
+      </td>
+      <td className="py-3 px-4">
+        <Select value={localCurrency} onValueChange={setLocalCurrency}>
+          <SelectTrigger className="w-28 rounded-sm h-9">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="EUR">EUR (€)</SelectItem>
+            <SelectItem value="TRY">TRY (₺)</SelectItem>
+            <SelectItem value="CHF">CHF</SelectItem>
+            <SelectItem value="PLN">PLN (zł)</SelectItem>
+            <SelectItem value="HUF">HUF (Ft)</SelectItem>
+            <SelectItem value="GBP">GBP (£)</SelectItem>
+          </SelectContent>
+        </Select>
+      </td>
+      <td className="py-3 px-4">
+        {isEuroCountry ? (
+          <span className="text-sm text-[#5E6470]">= EUR</span>
+        ) : (
+          <div className="relative w-28">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6470]">{getCurrencySymbol(localCurrency)}</span>
+            <Input
+              type="number"
+              step="0.01"
+              value={cpmLocal}
+              onChange={(e) => setCpmLocal(parseFloat(e.target.value) || 0)}
+              className="pl-8 rounded-sm h-9"
+            />
+          </div>
+        )}
+      </td>
+      <td className="py-3 px-4 text-right">
+        <Button 
+          size="sm" 
+          onClick={handleSave}
+          disabled={saving}
+          className="bg-[#DF0000] hover:bg-[#B30000] rounded-sm h-9"
+        >
+          <Save className="w-4 h-4" />
+        </Button>
+      </td>
+    </tr>
+  );
+};
+
 const CPMRow = ({ country, currentCpm, onSave }) => {
   const [cpm, setCpm] = useState(currentCpm);
   const [saving, setSaving] = useState(false);

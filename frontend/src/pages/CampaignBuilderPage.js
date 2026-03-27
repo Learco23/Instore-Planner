@@ -871,7 +871,25 @@ const CampaignBuilderPage = () => {
 
               {/* Country Multi-Select (TOP LEVEL) */}
               <div className="space-y-2 p-3 bg-[#F9FAFB] rounded-sm">
-                <Label className="text-xs text-[#5E6470] font-semibold">LÄNDER AUSWÄHLEN ({lineItemForm.filter_countries.length} gewählt)</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-[#5E6470] font-semibold">LÄNDER AUSWÄHLEN ({lineItemForm.filter_countries.length} von {countries.length})</Label>
+                  <div className="flex gap-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-7 text-xs rounded-sm bg-white"
+                      onClick={() => {
+                        if (lineItemForm.filter_countries.length === countries.length) {
+                          setLineItemForm({ ...lineItemForm, filter_countries: [] });
+                        } else {
+                          setLineItemForm({ ...lineItemForm, filter_countries: countries.map(c => c.id) });
+                        }
+                      }}
+                    >
+                      {lineItemForm.filter_countries.length === countries.length ? 'Keine' : 'Alle Länder'}
+                    </Button>
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {countries.map((country) => (
                     <button
