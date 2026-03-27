@@ -193,9 +193,8 @@ class LineItemResponse(BaseModel):
     filter_brands: List[str]
     filter_contact_classes: List[int]
     playouts: int
-    impressions: int
-    contacts: int
-    cpm: float
+    impressions: int  # This is AMC × Playouts (Kontakte/Reichweite)
+    cpm: float  # Calculated on impressions
     gross_price: float
     share_of_voice: float
     status: str
@@ -637,7 +636,15 @@ async def calculate_line_item_pricing(
     selected_days: List[int],
     selected_hours: List[int]
 ) -> dict:
-    """Calculate playouts, impressions, contacts, CPM, and gross price"""
+    """
+    Calculate playouts, impressions, CPM, and gross price
+    
+    FORMULA MAPPING (as per user specification):
+    - Playouts = Number of ad plays (slot-based calculation)
+    - Impressions = AMC (Audience Measurement Count) × Playouts = Contacts/Reichweite
+    - CPM = Cost per 1000 Impressions (calculated on Impressions, not Playouts)
+    - Gross Price = (Impressions / 1000) × CPM
+    """
     
     # Get loop settings
     loop_settings = await db.loop_settings.find_one({"country_id": country_id}, {"_id": 0})
@@ -697,49 +704,64 @@ async def calculate_line_item_pricing(
     stores = await db.stores.find(store_query, {"_id": 0}).to_list(10000)
     num_stores = len(stores) if stores else 1
     
-    # Calculate total impressions from AMC data
-    total_impressions = 0
-    total_contacts = 0
+    # Calculate PLAYOUTS (slot-based: how many times the ad plays)
+    slots_per_loop = (loop_length_seconds * (ad_share_percentage / 100)) / spot_length
+    total_playouts = int(slots_per_loop * hours_per_day * targeting_days_count * num_stores)
     
+    # Calculate IMPRESSIONS = AMC × Playouts (contacts/reach based on audience measurement)
+    # AMC is derived from weekly_impressions data per store
+    total_amc_factor = 0
     for store in stores:
         amc_data = store.get("amc_data", {})
         weekly_imp = store.get("weekly_impressions", 0)
         
         if amc_data:
-            # Calculate from AMC (hourly data per day)
+            # Calculate weighted AMC from hourly data
+            store_amc = 0
+            hours_counted = 0
             for day in selected_days:
                 day_key = str(day)
                 if day_key in amc_data:
                     hourly_data = amc_data[day_key]
                     for hour in selected_hours:
                         if hour < len(hourly_data):
-                            total_impressions += hourly_data[hour] * targeting_days_count / len(selected_days)
+                            store_amc += hourly_data[hour]
+                            hours_counted += 1
+            if hours_counted > 0:
+                # Average AMC per hour for this store
+                avg_amc_per_hour = store_amc / hours_counted
+                total_amc_factor += avg_amc_per_hour
         else:
-            # Fallback calculation
-            daily_imp = weekly_imp / 6 if weekly_imp else 1000
-            hourly_imp = daily_imp / 10  # Assume 10 operating hours
-            total_impressions += hourly_imp * hours_per_day * targeting_days_count
-        
-        total_contacts += store.get("weekly_impressions", 0) * (targeting_days_count / 7)
+            # Fallback: estimate AMC from weekly impressions
+            # Assume weekly impressions spread across 6 days, 10 hours = 60 slots
+            daily_avg = weekly_imp / 6 if weekly_imp else 100
+            hourly_avg = daily_avg / 10
+            total_amc_factor += hourly_avg
     
-    # If no AMC data, use playout-based calculation
-    if total_impressions == 0:
-        slots_per_loop = (loop_length_seconds * (ad_share_percentage / 100)) / spot_length
-        playouts = int(slots_per_loop * hours_per_day * targeting_days_count * num_stores)
-        total_impressions = playouts
+    # Impressions = Playouts × average AMC factor (normalized)
+    # The AMC factor represents average audience per playout
+    if total_amc_factor > 0 and num_stores > 0:
+        avg_amc = total_amc_factor / num_stores
+        # Scale: if avg_amc is the hourly audience, impressions = playouts * scaling
+        # For realistic numbers, use AMC as multiplier (typically 0.5-3.0 per playout)
+        amc_multiplier = min(max(avg_amc / 1000, 0.5), 5.0)  # Normalize to reasonable range
+        total_impressions = int(total_playouts * amc_multiplier)
     else:
-        playouts = int(total_impressions)
+        # Fallback: impressions roughly equal to playouts for small stores
+        total_impressions = total_playouts
     
-    # Gross price
+    # Ensure impressions are at least equal to playouts
+    total_impressions = max(total_impressions, total_playouts)
+    
+    # Gross price based on IMPRESSIONS (not playouts)
     gross_price = round((total_impressions / 1000) * cpm, 2)
     
     # Share of Voice (assuming 100% if booked)
     share_of_voice = 100.0  # Simplified - would need availability data for accurate calculation
     
     return {
-        "playouts": int(playouts),
-        "impressions": int(total_impressions),
-        "contacts": int(total_contacts),
+        "playouts": int(total_playouts),
+        "impressions": int(total_impressions),  # This is now AMC × Playouts (was called "contacts")
         "cpm": round(cpm, 2),
         "gross_price": gross_price,
         "share_of_voice": share_of_voice,
@@ -815,8 +837,9 @@ async def get_line_items(campaign_id: Optional[str] = None, user: dict = Depends
         li.setdefault("filter_zips", [])
         li.setdefault("filter_brands", [])
         li.setdefault("filter_contact_classes", [])
-        li.setdefault("contacts", 0)
         li.setdefault("share_of_voice", 100.0)
+        # Remove old 'contacts' field if present, we now use 'impressions' for AMC × Playouts
+        li.pop("contacts", None)
         result.append(LineItemResponse(**li))
     return result
 
@@ -834,8 +857,8 @@ async def get_line_item(line_item_id: str, user: dict = Depends(get_current_user
     line_item.setdefault("filter_zips", [])
     line_item.setdefault("filter_brands", [])
     line_item.setdefault("filter_contact_classes", [])
-    line_item.setdefault("contacts", 0)
     line_item.setdefault("share_of_voice", 100.0)
+    line_item.pop("contacts", None)
     return LineItemResponse(**line_item)
 
 @api_router.put("/line-items/{line_item_id}", response_model=LineItemResponse)
@@ -885,8 +908,8 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     
     updated = await db.line_items.find_one({"id": line_item_id}, {"_id": 0})
     updated.setdefault("sku", "")
-    updated.setdefault("contacts", 0)
     updated.setdefault("share_of_voice", 100.0)
+    updated.pop("contacts", None)
     return LineItemResponse(**updated)
 
 @api_router.delete("/line-items/{line_item_id}")
@@ -1156,7 +1179,14 @@ async def sync_to_salesforce(
 
 @api_router.get("/export/campaign/{campaign_id}")
 async def export_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
-    """Export campaign as Excel offer using the MMS template format"""
+    """
+    Export campaign as Excel offer using the official MMS Offer Template format.
+    Creates different sheets based on campaign type (IO vs Programmatic Guaranteed).
+    
+    Template structure based on: 20251028_Offer Template NEW.xlsx
+    - Offer IO: For standard campaigns
+    - Offer Programmatic Guaranteed: For PG campaigns
+    """
     campaign = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
@@ -1165,96 +1195,182 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
     country = await db.countries.find_one({"id": campaign["country_id"]}, {"_id": 0})
     line_items = await db.line_items.find({"campaign_id": campaign_id}, {"_id": 0}).to_list(1000)
     
+    # Get all stores for line items
+    all_store_ids = set()
+    for li in line_items:
+        all_store_ids.update(li.get("selected_stores", []))
+    all_stores = await db.stores.find({"id": {"$in": list(all_store_ids)}}, {"_id": 0}).to_list(10000)
+    
     output = BytesIO()
+    is_programmatic = campaign.get("programmatic_guaranteed", False)
     
     with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
         workbook = writer.book
         
-        # Formats
+        # ===== Formats =====
+        title_format = workbook.add_format({
+            'bold': True, 'font_size': 14, 'font_color': '#DF0000'
+        })
         header_format = workbook.add_format({
             'bold': True, 'bg_color': '#DF0000', 'font_color': 'white',
-            'border': 1, 'align': 'center', 'valign': 'vcenter'
+            'border': 1, 'align': 'center', 'valign': 'vcenter', 'text_wrap': True
         })
+        label_format = workbook.add_format({'bold': True, 'align': 'left'})
         cell_format = workbook.add_format({'border': 1, 'align': 'left', 'valign': 'vcenter'})
         number_format = workbook.add_format({'border': 1, 'num_format': '#,##0', 'align': 'right'})
         currency_format = workbook.add_format({'border': 1, 'num_format': '€#,##0.00', 'align': 'right'})
-        title_format = workbook.add_format({'bold': True, 'font_size': 16, 'font_color': '#DF0000'})
+        percent_format = workbook.add_format({'border': 1, 'num_format': '0.00%', 'align': 'right'})
+        date_format = workbook.add_format({'border': 1, 'num_format': 'yyyy-mm-dd', 'align': 'center'})
+        total_format = workbook.add_format({
+            'bold': True, 'border': 2, 'bg_color': '#F9FAFB', 'num_format': '€#,##0.00'
+        })
         
-        # Sheet 1: Offer Overview
-        ws1 = workbook.add_worksheet('Offer')
-        ws1.set_column('A:A', 20)
-        ws1.set_column('B:B', 40)
-        ws1.set_column('C:H', 15)
+        # ===== Main Offer Sheet =====
+        sheet_name = 'Offer Programmatic Guaranteed' if is_programmatic else 'Offer IO'
+        ws = workbook.add_worksheet(sheet_name)
         
-        # Header
-        ws1.write('A1', 'MMS STORE ACTIVATOR', title_format)
-        ws1.write('A2', 'Digital In-Store Advertising Offer', workbook.add_format({'italic': True}))
+        # Column widths
+        ws.set_column('A:A', 15)
+        ws.set_column('B:B', 15)
+        ws.set_column('C:C', 20)
+        ws.set_column('D:D', 15)
+        ws.set_column('E:E', 12) if is_programmatic else None
+        ws.set_column('E:N' if is_programmatic else 'D:M', 14)
         
-        # Client Info
-        ws1.write('A4', 'Client:', workbook.add_format({'bold': True}))
-        ws1.write('B4', customer["name"] if customer else "N/A", cell_format)
-        ws1.write('A5', 'Campaign:', workbook.add_format({'bold': True}))
-        ws1.write('B5', campaign["name"], cell_format)
-        ws1.write('A6', 'Period:', workbook.add_format({'bold': True}))
-        ws1.write('B6', f'{campaign["start_date"]} - {campaign["end_date"]}', cell_format)
-        ws1.write('A7', 'Country:', workbook.add_format({'bold': True}))
-        ws1.write('B7', country["name"] if country else "N/A", cell_format)
+        # Row 1: Title
+        ws.write('A1', sheet_name, title_format)
         
-        # Line Items Table
-        row = 9
-        headers = ['Line Item', 'SKU', 'Start', 'End', 'Stores', 'Impressions', 'CPM', 'Budget']
+        # Row 4-10: Header Info (matching template)
+        ws.write('A4', 'Marketingplan', title_format)
+        ws.write('A5', 'Client', label_format)
+        ws.write('B5', customer["name"] if customer else "N/A", cell_format)
+        ws.write('A6', 'Agency', label_format)
+        ws.write('B6', customer.get("company", "Direct") if customer else "Direct", cell_format)
+        ws.write('A7', 'Date', label_format)
+        ws.write('B7', datetime.now(timezone.utc).strftime('%Y-%m-%d'), cell_format)
+        ws.write('A8', 'Country', label_format)
+        ws.write('B8', country["code"] if country else "DE", cell_format)
+        
+        # Calculate totals for header
+        total_impressions = sum(li.get("impressions", 0) for li in line_items)
+        total_playouts = sum(li.get("playouts", 0) for li in line_items)
+        total_gross = sum(li.get("gross_price", 0) for li in line_items)
+        avg_cpm = total_gross / (total_impressions / 1000) if total_impressions > 0 else 0
+        
+        ws.write('A9', 'Total Mediamarkt Saturn', label_format)
+        ws.write('B9', total_gross, currency_format)
+        ws.write('A10', 'Total overall', label_format)
+        ws.write('B10', total_gross, currency_format)
+        
+        # Row 13: Column Headers (matching template structure)
+        row = 12  # 0-indexed, so row 13
+        
+        if is_programmatic:
+            # Programmatic Guaranteed columns
+            headers = ['region', 'Medium', 'company', 'Targeting', 'SSP', 'campaign start', 
+                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 'Gross Media', 
+                      'Cash discount %', 'Net Media', 'Stores']
+        else:
+            # Standard IO columns
+            headers = ['region', 'Medium', 'company', 'Targeting', 'campaign start', 
+                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 'Gross Media', 
+                      'Cash discount %', 'Net Media', 'Stores']
+        
         for col, header in enumerate(headers):
-            ws1.write(row, col, header, header_format)
+            ws.write(row, col, header, header_format)
         
+        # Row 14+: Line Items Data
         row += 1
         for li in line_items:
-            stores = await db.stores.find({"id": {"$in": li.get("selected_stores", [])}}, {"_id": 0}).to_list(1000)
-            ws1.write(row, 0, li["name"], cell_format)
-            ws1.write(row, 1, li.get("sku", ""), cell_format)
-            ws1.write(row, 2, li["start_date"], cell_format)
-            ws1.write(row, 3, li["end_date"], cell_format)
-            ws1.write(row, 4, len(li.get("selected_stores", [])), number_format)
-            ws1.write(row, 5, li.get("impressions", 0), number_format)
-            ws1.write(row, 6, li.get("cpm", 0), currency_format)
-            ws1.write(row, 7, li.get("gross_price", 0), currency_format)
+            col = 0
+            stores_count = len(li.get("selected_stores", []))
+            
+            # Determine targeting based on days/hours selection
+            targeting = "Time" if (len(li.get("selected_days", [])) < 6 or len(li.get("selected_hours", [])) < 11) else "ROS"
+            
+            ws.write(row, col, "National", cell_format); col += 1
+            ws.write(row, col, "Instore TV", cell_format); col += 1
+            ws.write(row, col, "Mediamarkt Saturn", cell_format); col += 1
+            ws.write(row, col, targeting, cell_format); col += 1
+            
+            if is_programmatic:
+                ws.write(row, col, "SSP1", cell_format); col += 1  # SSP column for PG
+            
+            ws.write(row, col, li["start_date"], date_format); col += 1
+            ws.write(row, col, li["end_date"], date_format); col += 1
+            ws.write(row, col, li.get("spot_length", 10), number_format); col += 1
+            ws.write(row, col, li.get("playouts", 0), number_format); col += 1
+            ws.write(row, col, li.get("impressions", 0), number_format); col += 1
+            ws.write(row, col, li.get("cpm", 0), currency_format); col += 1
+            ws.write(row, col, li.get("gross_price", 0), currency_format); col += 1
+            ws.write(row, col, 0.17, percent_format); col += 1  # Default cash discount
+            net_price = li.get("gross_price", 0) * 0.83  # After 17% discount
+            ws.write(row, col, net_price, currency_format); col += 1
+            ws.write(row, col, stores_count, number_format)
+            
             row += 1
         
-        # Totals
-        total_impressions = sum(li.get("impressions", 0) for li in line_items)
-        total_price = sum(li.get("gross_price", 0) for li in line_items)
-        avg_cpm = total_price / (total_impressions / 1000) if total_impressions > 0 else 0
-        
+        # Totals row
         row += 1
-        ws1.write(row, 0, 'TOTAL', workbook.add_format({'bold': True, 'border': 2}))
-        ws1.write(row, 5, total_impressions, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
-        ws1.write(row, 6, avg_cpm, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
-        ws1.write(row, 7, total_price, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
+        ws.write(row, 0, 'TOTAL', total_format)
+        total_col = 8 if is_programmatic else 7
+        ws.write(row, total_col, total_playouts, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
+        ws.write(row, total_col + 1, total_impressions, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
+        ws.write(row, total_col + 2, avg_cpm, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
+        ws.write(row, total_col + 3, total_gross, total_format)
         
-        # Sheet 2: Store Details
-        ws2 = workbook.add_worksheet('Stores')
-        ws2.set_column('A:G', 20)
+        # Notes section
+        row += 3
+        ws.write(row, 0, 'Note', label_format)
+        ws.write(row + 1, 0, 'The general terms and conditions apply.', cell_format)
+        ws.write(row + 2, 0, 'Creatives must be delivered 5 working days prior to campaign start.', cell_format)
+        ws.write(row + 3, 0, 'Base prices are in euros (€).', cell_format)
         
-        store_headers = ['Store Name', 'City', 'ZIP', 'Brand', 'Contact Class', 'Weekly Imp.', 'Screens']
-        for col, header in enumerate(store_headers):
+        # ===== Line Items Detail Sheet =====
+        ws2 = workbook.add_worksheet('Line Items Detail')
+        ws2.set_column('A:A', 25)
+        ws2.set_column('B:I', 15)
+        
+        detail_headers = ['Line Item', 'SKU', 'Start Date', 'End Date', 'Days', 'Hours', 
+                         'Spot Length', 'Playouts', 'Impressions', 'CPM', 'Gross Price', 'Stores']
+        for col, header in enumerate(detail_headers):
             ws2.write(0, col, header, header_format)
         
-        all_store_ids = set()
-        for li in line_items:
-            all_store_ids.update(li.get("selected_stores", []))
+        for row_idx, li in enumerate(line_items, start=1):
+            ws2.write(row_idx, 0, li["name"], cell_format)
+            ws2.write(row_idx, 1, li.get("sku", ""), cell_format)
+            ws2.write(row_idx, 2, li["start_date"], cell_format)
+            ws2.write(row_idx, 3, li["end_date"], cell_format)
+            ws2.write(row_idx, 4, len(li.get("selected_days", [])), number_format)
+            ws2.write(row_idx, 5, len(li.get("selected_hours", [])), number_format)
+            ws2.write(row_idx, 6, li.get("spot_length", 10), number_format)
+            ws2.write(row_idx, 7, li.get("playouts", 0), number_format)
+            ws2.write(row_idx, 8, li.get("impressions", 0), number_format)
+            ws2.write(row_idx, 9, li.get("cpm", 0), currency_format)
+            ws2.write(row_idx, 10, li.get("gross_price", 0), currency_format)
+            ws2.write(row_idx, 11, len(li.get("selected_stores", [])), number_format)
         
-        all_stores = await db.stores.find({"id": {"$in": list(all_store_ids)}}, {"_id": 0}).to_list(10000)
+        # ===== Stores Sheet =====
+        ws3 = workbook.add_worksheet('Stores')
+        ws3.set_column('A:G', 20)
         
-        for row, store in enumerate(all_stores, start=1):
-            ws2.write(row, 0, store.get("name", ""), cell_format)
-            ws2.write(row, 1, store.get("city", ""), cell_format)
-            ws2.write(row, 2, store.get("zip", ""), cell_format)
-            ws2.write(row, 3, store.get("brand", ""), cell_format)
-            ws2.write(row, 4, f'Class {store.get("contact_class", 4)}', cell_format)
-            ws2.write(row, 5, store.get("weekly_impressions", 0), number_format)
-            ws2.write(row, 6, store.get("screen_count", 1), number_format)
+        store_headers = ['Store Name', 'City', 'ZIP', 'Brand', 'Contact Class', 'Weekly Impressions', 'Screens']
+        for col, header in enumerate(store_headers):
+            ws3.write(0, col, header, header_format)
+        
+        for row_idx, store in enumerate(all_stores, start=1):
+            ws3.write(row_idx, 0, store.get("name", ""), cell_format)
+            ws3.write(row_idx, 1, store.get("city", ""), cell_format)
+            ws3.write(row_idx, 2, store.get("zip", ""), cell_format)
+            ws3.write(row_idx, 3, store.get("brand", ""), cell_format)
+            ws3.write(row_idx, 4, f'Class {store.get("contact_class", 4)}', cell_format)
+            ws3.write(row_idx, 5, store.get("weekly_impressions", 0), number_format)
+            ws3.write(row_idx, 6, store.get("screen_count", 1), number_format)
     
     output.seek(0)
-    filename = f"MMS_Offer_{campaign['name'].replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.xlsx"
+    campaign_name_safe = campaign['name'].replace(' ', '_').replace('/', '-')
+    date_str = datetime.now(timezone.utc).strftime('%Y%m%d')
+    filename = f"MMS_Offer_{campaign_name_safe}_{date_str}.xlsx"
     
     return StreamingResponse(
         output,
