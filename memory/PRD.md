@@ -76,8 +76,19 @@ AMC JSON Structure:
   - Zeit-Aufschlag (€) - When not all hours/days booked
   - Store-Aufschlag (€) - When not all stores booked
 - ✅ **Länder & Stores Tab**: Country overview with store statistics (AMC data, weekly impressions, brands)
+- ✅ **Wählbare Aufschläge Tab** (NEW): CRUD for optional surcharges
 - ✅ Auto-creation of countries from JSON import
 - ✅ Surcharge calculation: Example Q4 + Zeit + Store = €11 + €1 + €1 = €13 CPM
+
+### Selectable Surcharges / Wählbare Aufschläge (COMPLETED April 13, 2026)
+- ✅ Admin UI to create/edit/delete optional surcharges
+- ✅ Two surcharge types:
+  - **Fixed (€)**: Added directly to CPM (e.g., +€2.00)
+  - **Percentage (%)**: Calculated on current CPM (e.g., +15% → +€1.50 on €10 CPM)
+- ✅ Campaign Builder shows surcharges as selectable checkboxes in Line Item dialog
+- ✅ Multiple surcharges can be combined
+- ✅ Pricing calculation correctly applies selected surcharges
+- ✅ Default surcharges in DB: Weather Targeting (+€2), Prime Time Boost (+15%), Weekend Premium (+€1.50)
 
 ### Financial Discount Cascade (NEW March 27, 2026)
 - ✅ Brutto Media (Gross Price)
@@ -181,9 +192,9 @@ AMC JSON Structure:
 - ✅ Share of Voice (SOV) Calculation
 - ✅ Discount Financials in Excel Export
 - ✅ Admin Panel Refactoring with Surcharge UI (April 13, 2026)
+- ✅ Wählbare Aufschläge / Selectable Surcharges (April 13, 2026)
 
-### P1 - In Progress / Next
-- [ ] **Wählbare Aufschläge (Selectable Surcharges)**: UI and backend for optional surcharges (e.g., Weather Targeting) on top of automatic surcharges
+### P1 - Next
 - [ ] Salesforce API integration (waiting for credentials)
 - [ ] Currency toggle in Campaign Builder UI (switch display currency)
 
@@ -193,10 +204,11 @@ AMC JSON Structure:
 - [ ] Campaign approval workflow
 - [ ] Email notifications
 - [ ] Historical performance dashboard
-- [ ] server.py Refactoring (currently >2200 lines - should be split into separate route/service files)
+- [ ] server.py Refactoring (currently >2300 lines - should be split into separate route/service files)
 
 ### Known Issues
 - Duplicate countries in database (e.g., "CHE" with code "CHE" and "Switzerland" with code "CH") - non-critical
+- Legacy surcharges use type "fixed_cpm" instead of "fixed" - non-critical
 
 ## Test Reports
 - Latest: /app/test_reports/ (if available)
