@@ -1085,10 +1085,11 @@ async def calculate_line_item_pricing(
     applied_surcharges = []
     
     # AUTO SURCHARGE 1: Time targeting
-    # Applies when NOT all hours (default: 9-19 = 11 hours) or NOT all days (Mon-Sat = 6 days) are selected
-    default_hours = 11  # 9:00 - 19:00
-    default_days = 6    # Mon-Sat
-    has_time_restriction = len(selected_hours) < default_hours or len(selected_days) < default_days
+    # Applies when NOT all available hours or NOT all days are selected
+    # Standard (no surcharge): 7 days (Mon-Sun) and 12 hours (9:00-20:00)
+    full_days = 7      # All 7 days = no surcharge
+    full_hours = 12    # 9:00 - 20:00 (12 hours) = no surcharge
+    has_time_restriction = len(selected_days) < full_days or len(selected_hours) < full_hours
     
     if has_time_restriction:
         cpm += time_surcharge
