@@ -27,7 +27,8 @@ import {
   syncToSalesforce,
   importStoresCsvSelection,
   getSurcharges,
-  getCPMSettings
+  getCPMSettings,
+  getCurrencySettings
 } from '../services/api';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -50,7 +51,8 @@ import {
   Send,
   Search,
   X,
-  Zap
+  Zap,
+  Coins
 } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 
@@ -76,6 +78,18 @@ const CONTACT_CLASSES = [
   { value: 4, label: 'Class 4 (0-100k Imp/Week)' }
 ];
 
+// Currency formatting helper
+const formatCurrency = (amount, currencyCode, currencies) => {
+  const currency = currencies.find(c => c.currency_code === currencyCode);
+  if (!currency || currencyCode === 'EUR') {
+    return `€${amount?.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}`;
+  }
+  // Convert EUR to display currency
+  const converted = amount * (currency.exchange_rate_to_eur || 1);
+  const symbol = currency.symbol || currency.currency_code;
+  return `${symbol}${converted.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
 const CampaignBuilderPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -91,6 +105,7 @@ const CampaignBuilderPage = () => {
   const [lineItems, setLineItems] = useState([]);
   const [availableSurcharges, setAvailableSurcharges] = useState([]);
   const [cpmSettings, setCpmSettings] = useState([]);
+  const [currencies, setCurrencies] = useState([]);
 
   const [campaign, setCampaign] = useState({
     name: '',
@@ -98,7 +113,8 @@ const CampaignBuilderPage = () => {
     country_id: '',
     start_date: null,
     end_date: null,
-    programmatic_guaranteed: false
+    programmatic_guaranteed: false,
+    display_currency: 'EUR'
   });
 
   const [showNewCustomer, setShowNewCustomer] = useState(false);
@@ -166,17 +182,19 @@ const CampaignBuilderPage = () => {
 
   const fetchInitialData = async () => {
     try {
-      const [customersRes, countriesRes, surchargesRes, cpmSettingsRes] = await Promise.all([
+      const [customersRes, countriesRes, surchargesRes, cpmSettingsRes, currenciesRes] = await Promise.all([
         getCustomers(),
         getCountries(),
         getSurcharges(),
-        getCPMSettings()
+        getCPMSettings(),
+        getCurrencySettings()
       ]);
       setCustomers(customersRes.data);
       setCountries(countriesRes.data);
       // Filter only active, non-auto surcharges
       setAvailableSurcharges(surchargesRes.data.filter(s => s.active && !s.auto));
       setCpmSettings(cpmSettingsRes.data);
+      setCurrencies(currenciesRes.data);
     } catch (error) {
       toast.error('Daten konnten nicht geladen werden');
     } finally {
@@ -197,7 +215,8 @@ const CampaignBuilderPage = () => {
         country_id: c.country_id,
         start_date: c.start_date ? new Date(c.start_date) : null,
         end_date: c.end_date ? new Date(c.end_date) : null,
-        programmatic_guaranteed: c.programmatic_guaranteed || false
+        programmatic_guaranteed: c.programmatic_guaranteed || false,
+        display_currency: c.display_currency || 'EUR'
       });
       setLineItems(lineItemsRes.data);
     } catch (error) {
@@ -703,6 +722,32 @@ const CampaignBuilderPage = () => {
                 </div>
               </div>
 
+              {/* Currency Selection */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">
+                    <Coins className="w-3 h-3 inline mr-1" />
+                    Anzeige-Währung
+                  </Label>
+                  <Select 
+                    value={campaign.display_currency} 
+                    onValueChange={(v) => setCampaign({ ...campaign, display_currency: v })}
+                  >
+                    <SelectTrigger className="rounded-sm border-[#E5E7EB]" data-testid="currency-select">
+                      <SelectValue placeholder="Währung wählen" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {currencies.map((c) => (
+                        <SelectItem key={c.currency_code} value={c.currency_code}>
+                          {c.symbol || c.currency_code} {c.currency_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-[#5E6470]">Preise werden in dieser Währung angezeigt</p>
+                </div>
+              </div>
+
               <div className="flex items-center justify-between p-4 bg-[#F9FAFB] rounded-sm">
                 <div>
                   <p className="text-sm font-medium">Programmatic Guaranteed</p>
@@ -755,14 +800,14 @@ const CampaignBuilderPage = () => {
                             </div>
                           </div>
                           <div className="text-right ml-4">
-                            <div className="text-lg font-bold text-[#0A0A0A]">€{li.gross_price?.toLocaleString()}</div>
-                            <div className="text-xs text-[#5E6470]">{li.impressions?.toLocaleString()} Imp · {li.playouts?.toLocaleString()} Plays · €{li.cpm} CPM</div>
+                            <div className="text-lg font-bold text-[#0A0A0A]">{formatCurrency(li.gross_price, campaign.display_currency, currencies)}</div>
+                            <div className="text-xs text-[#5E6470]">{li.impressions?.toLocaleString()} Imp · {li.playouts?.toLocaleString()} Plays · {formatCurrency(li.cpm, campaign.display_currency, currencies)} CPM</div>
                             <div className="text-xs text-[#0055FF]">SOV: {li.share_of_voice?.toFixed(1) || 100}%</div>
                             {(li.discount_percent > 0 || li.ae_percent > 0) && (
                               <div className="text-xs text-[#10B981] mt-1">
                                 {li.discount_percent > 0 && <span>-{li.discount_percent}% </span>}
                                 {li.ae_percent > 0 && <span>AE -{li.ae_percent}% </span>}
-                                → N/N: €{li.net_net_price?.toLocaleString()}
+                                → N/N: {formatCurrency(li.net_net_price, campaign.display_currency, currencies)}
                               </div>
                             )}
                             <div className="flex items-center gap-1 mt-2 justify-end">
@@ -787,22 +832,32 @@ const CampaignBuilderPage = () => {
               <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>Zusammenfassung</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Currency indicator */}
+              {campaign.display_currency !== 'EUR' && (
+                <div className="p-2 bg-[#FEF3C7] border border-[#F59E0B]/30 rounded-sm">
+                  <p className="text-xs text-[#92400E]">
+                    <Coins className="w-3 h-3 inline mr-1" />
+                    Preise in {currencies.find(c => c.currency_code === campaign.display_currency)?.currency_name || campaign.display_currency}
+                  </p>
+                </div>
+              )}
+              
               {/* Pricing Structure */}
               <div className="p-4 bg-[#F9FAFB] rounded-sm space-y-2">
                 <div className="flex justify-between items-center">
                   <p className="text-xs text-[#5E6470]">Brutto Media</p>
-                  <p className="text-lg font-bold text-[#0A0A0A]">€{totalGrossPrice.toLocaleString()}</p>
+                  <p className="text-lg font-bold text-[#0A0A0A]">{formatCurrency(totalGrossPrice, campaign.display_currency, currencies)}</p>
                 </div>
                 {totalGrossPrice !== totalNetPrice && (
                   <div className="flex justify-between items-center">
                     <p className="text-xs text-[#5E6470]">N/-/- (nach Rabatt)</p>
-                    <p className="text-base font-semibold text-[#0A0A0A]">€{totalNetPrice.toLocaleString()}</p>
+                    <p className="text-base font-semibold text-[#0A0A0A]">{formatCurrency(totalNetPrice, campaign.display_currency, currencies)}</p>
                   </div>
                 )}
                 {totalNetPrice !== totalNetNetPrice && (
                   <div className="flex justify-between items-center border-t border-[#E5E7EB] pt-2">
                     <p className="text-xs text-[#5E6470]">N/N/- (nach AE)</p>
-                    <p className="text-lg font-bold text-[#10B981]">€{totalNetNetPrice.toLocaleString()}</p>
+                    <p className="text-lg font-bold text-[#10B981]">{formatCurrency(totalNetNetPrice, campaign.display_currency, currencies)}</p>
                   </div>
                 )}
               </div>
@@ -852,7 +907,7 @@ const CampaignBuilderPage = () => {
 
               {totalGrossPrice > 0 && totalGrossPrice < 3000 && (
                 <div className="p-3 bg-[#F59E0B]/10 border border-[#F59E0B]/20 rounded-sm">
-                  <p className="text-xs text-[#F59E0B] font-medium">Mindestbestellwert: €3.000</p>
+                  <p className="text-xs text-[#F59E0B] font-medium">Mindestbestellwert: {formatCurrency(3000, campaign.display_currency, currencies)}</p>
                 </div>
               )}
             </CardContent>
