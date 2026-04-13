@@ -137,6 +137,14 @@ export const getInventoryStats = (token) => axios.get(`${API}/admin/inventory/st
   headers: { Authorization: `Bearer ${token}` }
 });
 
+// User Management (Admin)
+export const getAdminUsers = (token) => axios.get(`${API}/admin/users`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const deleteAdminUser = (userId, token) => axios.delete(`${API}/admin/users/${userId}`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+
 // Stats
 export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
 

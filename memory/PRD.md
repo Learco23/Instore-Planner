@@ -15,6 +15,23 @@ Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:
 - **CPM** = Cost per 1000 Impressions (calculated on Impressions, not Playouts)
 - **Gross Price** = (Impressions / 1000) × CPM
 
+## Campaign Status System (NEW April 13, 2026)
+- **draft** (Geplant) - Default after creation, does NOT block inventory
+- **reserved** (Reserviert) - BLOCKS inventory, shown in Fillrate
+- **booked** (Gebucht) - BLOCKS inventory, shown in Fillrate
+- **archived** - Hidden from active lists, does NOT block inventory
+
+## Dashboard Stats (Updated April 13, 2026)
+- Fillrate: % of total inventory blocked by reserved+booked campaigns
+- Campaign counts by status: Gebucht, Reserviert, Geplant, Aktiv Gesamt
+- Aktiv Stats: Impressions & Revenue from reserved+booked only
+- Geplant Stats: Impressions & Revenue from draft campaigns
+
+## User Management (NEW April 13, 2026)
+- Admin Panel → Benutzer Tab
+- Lists all users: Name, Email, Created Date
+- Delete users (with confirmation)
+
 ## AMC Calculation Formula (VERIFIED March 27, 2026)
 ```
 Impressions = Σ(weekly_impressions × selection_ratio × weeks_factor)

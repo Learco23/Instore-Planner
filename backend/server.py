@@ -2555,32 +2555,81 @@ async def get_stats_overview(user: dict = Depends(get_current_user)):
     stores_count = await db.stores.count_documents({})
     customers_count = await db.customers.count_documents({})
     
-    # Only count non-archived campaigns
-    campaigns_count = await db.campaigns.count_documents({"status": {"$ne": "archived"}})
+    # Count campaigns by status
+    campaigns_draft = await db.campaigns.count_documents({"status": "draft"})
+    campaigns_reserved = await db.campaigns.count_documents({"status": "reserved"})
+    campaigns_booked = await db.campaigns.count_documents({"status": "booked"})
+    campaigns_archived = await db.campaigns.count_documents({"status": "archived"})
     
-    # Get campaign IDs that are NOT archived
-    active_campaigns = await db.campaigns.find(
-        {"status": {"$ne": "archived"}}, 
+    # Active = reserved + booked (these block inventory)
+    campaigns_active = campaigns_reserved + campaigns_booked
+    
+    # Get campaign IDs by status
+    reserved_booked_campaigns = await db.campaigns.find(
+        {"status": {"$in": ["reserved", "booked"]}}, 
         {"_id": 0, "id": 1}
     ).to_list(10000)
-    active_campaign_ids = [c["id"] for c in active_campaigns]
+    reserved_booked_ids = [c["id"] for c in reserved_booked_campaigns]
     
-    # Only get line items from non-archived campaigns
-    line_items = await db.line_items.find(
-        {"campaign_id": {"$in": active_campaign_ids}}, 
-        {"_id": 0, "impressions": 1, "gross_price": 1}
+    draft_campaigns = await db.campaigns.find(
+        {"status": "draft"}, 
+        {"_id": 0, "id": 1}
+    ).to_list(10000)
+    draft_ids = [c["id"] for c in draft_campaigns]
+    
+    # Get line items from reserved/booked campaigns (aktiv)
+    active_line_items = await db.line_items.find(
+        {"campaign_id": {"$in": reserved_booked_ids}}, 
+        {"_id": 0, "impressions": 1, "gross_price": 1, "playouts": 1}
     ).to_list(10000)
     
-    total_impressions = sum(li.get("impressions", 0) for li in line_items)
-    total_revenue = sum(li.get("gross_price", 0) for li in line_items)
+    # Get line items from draft campaigns (geplant)
+    draft_line_items = await db.line_items.find(
+        {"campaign_id": {"$in": draft_ids}}, 
+        {"_id": 0, "impressions": 1, "gross_price": 1, "playouts": 1}
+    ).to_list(10000)
+    
+    # Active stats (reserved + booked)
+    active_impressions = sum(li.get("impressions", 0) for li in active_line_items)
+    active_revenue = sum(li.get("gross_price", 0) for li in active_line_items)
+    active_playouts = sum(li.get("playouts", 0) for li in active_line_items)
+    
+    # Draft stats
+    draft_impressions = sum(li.get("impressions", 0) for li in draft_line_items)
+    draft_revenue = sum(li.get("gross_price", 0) for li in draft_line_items)
+    draft_playouts = sum(li.get("playouts", 0) for li in draft_line_items)
+    
+    # Calculate Fillrate
+    # Get total available inventory (all AdRequests from all stores)
+    stores = await db.stores.find({"requests_per_hour": {"$exists": True}}, {"_id": 0, "requests_per_hour": 1}).to_list(10000)
+    total_requests_per_hour = sum(s.get("requests_per_hour", 48) for s in stores)
+    # Assume 14 hours × 7 days × 52 weeks for annual capacity (simplified)
+    annual_capacity = total_requests_per_hour * 14 * 365  # Daily capacity × days
+    
+    # Fillrate = active playouts / capacity (for the period covered by active campaigns)
+    fillrate = round((active_playouts / annual_capacity) * 100, 2) if annual_capacity > 0 else 0.0
     
     return {
         "countries": countries_count,
         "stores": stores_count,
         "customers": customers_count,
-        "campaigns": campaigns_count,
-        "total_impressions": total_impressions,
-        "total_revenue": round(total_revenue, 2)
+        # Campaign counts by status
+        "campaigns_active": campaigns_active,  # reserved + booked
+        "campaigns_draft": campaigns_draft,
+        "campaigns_reserved": campaigns_reserved,
+        "campaigns_booked": campaigns_booked,
+        "campaigns_archived": campaigns_archived,
+        # Active (reserved + booked) totals
+        "total_impressions": active_impressions,
+        "total_revenue": round(active_revenue, 2),
+        "total_playouts": active_playouts,
+        # Draft (geplant) totals
+        "draft_impressions": draft_impressions,
+        "draft_revenue": round(draft_revenue, 2),
+        "draft_playouts": draft_playouts,
+        # Fillrate
+        "fillrate": fillrate,
+        "annual_capacity": annual_capacity
     }
 
 # ============== INVENTORY MANAGEMENT (Admin Protected) ==============
@@ -2691,6 +2740,22 @@ async def get_inventory_stats(admin: dict = Depends(get_admin_user)):
         "by_brand": {"MediaMarkt": mm_count, "Saturn": saturn_count},
         "by_contact_class": class_stats
     }
+
+# ============== USER MANAGEMENT (Admin Protected) ==============
+
+@api_router.get("/admin/users")
+async def get_all_users(admin: dict = Depends(get_admin_user)):
+    """Get all users (requires admin login)"""
+    users = await db.users.find({}, {"_id": 0, "password": 0, "password_hash": 0}).to_list(1000)
+    return users
+
+@api_router.delete("/admin/users/{user_id}")
+async def delete_user(user_id: str, admin: dict = Depends(get_admin_user)):
+    """Delete a user (requires admin login)"""
+    result = await db.users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"status": "deleted", "user_id": user_id}
 
 # Include router
 app.include_router(api_router)

@@ -20,7 +20,9 @@ import {
   deleteCountry,
   getCurrencySettings,
   createCurrencySettings,
-  deleteCurrencySettings
+  deleteCurrencySettings,
+  getAdminUsers,
+  deleteAdminUser
 } from '../services/api';
 import { toast } from 'sonner';
 import { 
@@ -37,7 +39,9 @@ import {
   Plus,
   Trash2,
   Zap,
-  Edit2
+  Edit2,
+  Users,
+  Mail
 } from 'lucide-react';
 
 const AdminPage = () => {
@@ -47,6 +51,7 @@ const AdminPage = () => {
   const [stores, setStores] = useState([]);
   const [surcharges, setSurcharges] = useState([]);
   const [currencies, setCurrencies] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
@@ -92,10 +97,35 @@ const AdminPage = () => {
       setStores(storesRes.data);
       setSurcharges(surchargesRes.data.filter(s => !s.auto));
       setCurrencies(currenciesRes.data);
+      
+      // Load users (requires admin token)
+      try {
+        const adminToken = localStorage.getItem('mms_admin_token');
+        if (adminToken) {
+          const usersRes = await getAdminUsers(adminToken);
+          setUsers(usersRes.data);
+        }
+      } catch (e) {
+        // Users will be empty if not admin
+      }
     } catch (error) {
       toast.error('Failed to load data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Delete user handler
+  const handleDeleteUser = async (userId, userName) => {
+    if (!window.confirm(`Benutzer "${userName}" wirklich löschen?`)) return;
+    
+    try {
+      const adminToken = localStorage.getItem('mms_admin_token');
+      await deleteAdminUser(userId, adminToken);
+      setUsers(prev => prev.filter(u => u.id !== userId));
+      toast.success('Benutzer gelöscht');
+    } catch (error) {
+      toast.error('Fehler beim Löschen');
     }
   };
 
@@ -417,6 +447,13 @@ const AdminPage = () => {
           >
             <Coins className="w-4 h-4 mr-2" />
             {t('admin.currencies')}
+          </TabsTrigger>
+          <TabsTrigger 
+            value="users" 
+            className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
+          >
+            <Users className="w-4 h-4 mr-2" />
+            Benutzer
           </TabsTrigger>
         </TabsList>
 
@@ -1066,6 +1103,66 @@ const AdminPage = () => {
                               onClick={() => handleDeleteCurrency(currency.currency_code)}
                               className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
                               data-testid={`delete-currency-${currency.currency_code}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* User Management Tab */}
+        <TabsContent value="users">
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
+                <Users className="w-5 h-5" />
+                Benutzerverwaltung
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {users.length === 0 ? (
+                <div className="text-center py-8 text-[#5E6470]">
+                  <Users className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                  <p>Keine Benutzer gefunden oder Admin-Token fehlt</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB]">
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Name</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">E-Mail</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Erstellt</th>
+                        <th className="text-right py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Aktionen</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((user) => (
+                        <tr key={user.id} className="border-b border-[#E5E7EB] hover:bg-[#F9FAFB]">
+                          <td className="py-3 px-4 font-medium text-[#0A0A0A]">{user.name || '-'}</td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2 text-[#5E6470]">
+                              <Mail className="w-4 h-4" />
+                              {user.email}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-[#5E6470]">
+                            {user.created_at ? new Date(user.created_at).toLocaleDateString('de-DE') : '-'}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => handleDeleteUser(user.id, user.name || user.email)}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                              data-testid={`delete-user-${user.id}`}
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>

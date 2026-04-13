@@ -11,7 +11,11 @@ import {
   TrendingUp,
   Plus,
   ArrowRight,
-  Eye
+  Eye,
+  BookmarkCheck,
+  CalendarCheck,
+  FileEdit,
+  Percent
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -99,44 +103,147 @@ const DashboardPage = () => {
           color="bg-[#F59E0B]/10 text-[#F59E0B]" 
         />
         <StatCard 
-          title="Campaigns" 
-          value={stats?.campaigns || 0} 
-          icon={Megaphone} 
-          color="bg-[#DF0000]/10 text-[#DF0000]" 
+          title="Fillrate" 
+          value={stats?.fillrate || 0} 
+          suffix="%" 
+          icon={Percent} 
+          color="bg-[#8B5CF6]/10 text-[#8B5CF6]" 
         />
       </div>
 
-      {/* Revenue Stats */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* Campaign Status Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Gebucht</p>
+                <p className="text-2xl font-bold text-[#10B981]" style={{ fontFamily: 'Manrope' }}>
+                  {loading ? '-' : stats?.campaigns_booked || 0}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-sm flex items-center justify-center bg-[#10B981]/10">
+                <CalendarCheck className="w-5 h-5 text-[#10B981]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Reserviert</p>
+                <p className="text-2xl font-bold text-[#F59E0B]" style={{ fontFamily: 'Manrope' }}>
+                  {loading ? '-' : stats?.campaigns_reserved || 0}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-sm flex items-center justify-center bg-[#F59E0B]/10">
+                <BookmarkCheck className="w-5 h-5 text-[#F59E0B]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Geplant</p>
+                <p className="text-2xl font-bold text-[#6B7280]" style={{ fontFamily: 'Manrope' }}>
+                  {loading ? '-' : stats?.campaigns_draft || 0}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-sm flex items-center justify-center bg-[#6B7280]/10">
+                <FileEdit className="w-5 h-5 text-[#6B7280]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Aktiv Gesamt</p>
+                <p className="text-2xl font-bold text-[#DF0000]" style={{ fontFamily: 'Manrope' }}>
+                  {loading ? '-' : stats?.campaigns_active || 0}
+                </p>
+                <p className="text-[10px] text-[#5E6470]">Gebucht + Reserviert</p>
+              </div>
+              <div className="w-10 h-10 rounded-sm flex items-center justify-center bg-[#DF0000]/10">
+                <Megaphone className="w-5 h-5 text-[#DF0000]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Revenue Stats - Aktiv (Gebucht + Reserviert) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm border-l-4 border-l-[#10B981]">
           <CardContent className="p-6">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Total Impressions</p>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#10B981] mb-1">Aktiv: Impressions</p>
                 <p className="text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
                   {loading ? '-' : (stats?.total_impressions || 0).toLocaleString()}
                 </p>
-                <p className="text-sm text-[#5E6470] mt-2">Aktive Kampagnen</p>
+                <p className="text-sm text-[#5E6470] mt-2">Gebucht + Reserviert</p>
               </div>
-              <div className="w-12 h-12 rounded-sm bg-[#DF0000]/10 flex items-center justify-center">
-                <Eye className="w-6 h-6 text-[#DF0000]" />
+              <div className="w-12 h-12 rounded-sm bg-[#10B981]/10 flex items-center justify-center">
+                <Eye className="w-6 h-6 text-[#10B981]" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm border-l-4 border-l-[#10B981]">
           <CardContent className="p-6">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">Total Revenue</p>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#10B981] mb-1">Aktiv: Revenue</p>
                 <p className="text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
                   €{loading ? '-' : (stats?.total_revenue || 0).toLocaleString()}
                 </p>
-                <p className="text-sm text-[#5E6470] mt-2">Brutto-Mediawert (aktive Kampagnen)</p>
+                <p className="text-sm text-[#5E6470] mt-2">Brutto-Mediawert (Gebucht + Reserviert)</p>
               </div>
               <div className="w-12 h-12 rounded-sm bg-[#10B981]/10 flex items-center justify-center">
                 <TrendingUp className="w-6 h-6 text-[#10B981]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Revenue Stats - Geplant */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm border-l-4 border-l-[#6B7280]">
+          <CardContent className="p-6">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#6B7280] mb-1">Geplant: Impressions</p>
+                <p className="text-3xl font-bold text-[#6B7280]" style={{ fontFamily: 'Manrope' }}>
+                  {loading ? '-' : (stats?.draft_impressions || 0).toLocaleString()}
+                </p>
+                <p className="text-sm text-[#5E6470] mt-2">Noch nicht gebucht/reserviert</p>
+              </div>
+              <div className="w-12 h-12 rounded-sm bg-[#6B7280]/10 flex items-center justify-center">
+                <Eye className="w-6 h-6 text-[#6B7280]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-[#E5E7EB] rounded-sm shadow-sm border-l-4 border-l-[#6B7280]">
+          <CardContent className="p-6">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#6B7280] mb-1">Geplant: Revenue</p>
+                <p className="text-3xl font-bold text-[#6B7280]" style={{ fontFamily: 'Manrope' }}>
+                  €{loading ? '-' : (stats?.draft_revenue || 0).toLocaleString()}
+                </p>
+                <p className="text-sm text-[#5E6470] mt-2">Brutto-Mediawert (geplant)</p>
+              </div>
+              <div className="w-12 h-12 rounded-sm bg-[#6B7280]/10 flex items-center justify-center">
+                <TrendingUp className="w-6 h-6 text-[#6B7280]" />
               </div>
             </div>
           </CardContent>

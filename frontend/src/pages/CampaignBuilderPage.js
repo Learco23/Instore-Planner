@@ -868,7 +868,15 @@ const CampaignBuilderPage = () => {
                           <div className="text-right ml-4">
                             <div className="text-lg font-bold text-[#0A0A0A]">{formatCurrency(li.gross_price, campaign.display_currency, currencies)}</div>
                             <div className="text-xs text-[#5E6470]">{li.impressions?.toLocaleString()} Imp · {li.playouts?.toLocaleString()} Plays · {formatCurrency(li.cpm, campaign.display_currency, currencies)} CPM</div>
-                            <div className="text-xs text-[#0055FF]">SOV: {li.share_of_voice?.toFixed(1) || 100}%</div>
+                            <div className={`text-xs ${li.share_of_voice > 100 ? 'text-[#EF4444] font-bold' : 'text-[#0055FF]'}`}>
+                              SOV: {li.share_of_voice?.toFixed(1) || 100}%
+                              {li.share_of_voice > 100 && ' ⚠️'}
+                            </div>
+                            {li.share_of_voice > 100 && (
+                              <div className="text-xs text-[#EF4444] bg-[#FEE2E2] px-2 py-1 rounded mt-1">
+                                Verfügbarkeit überschritten!
+                              </div>
+                            )}
                             {(li.discount_percent > 0 || li.ae_percent > 0) && (
                               <div className="text-xs text-[#10B981] mt-1">
                                 {li.discount_percent > 0 && <span>-{li.discount_percent}% </span>}

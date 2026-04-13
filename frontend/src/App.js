@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import axios from 'axios';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Toaster } from './components/ui/sonner';
 import LoginPage from './pages/LoginPage';
@@ -54,12 +55,20 @@ const AdminProtectedRoute = ({ children }) => {
   }
 
   if (!adminAuthenticated) {
-    const handleAdminLogin = (e) => {
+    const handleAdminLogin = async (e) => {
       e.preventDefault();
       if (password === 'MMS-Admin-2024!') {
-        sessionStorage.setItem('adminAuth', 'true');
-        setAdminAuthenticated(true);
-        setError('');
+        try {
+          // Get actual admin token from API
+          const response = await axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/admin/login`, { password });
+          const token = response.data.access_token;
+          localStorage.setItem('mms_admin_token', token);
+          sessionStorage.setItem('adminAuth', 'true');
+          setAdminAuthenticated(true);
+          setError('');
+        } catch (err) {
+          setError('Admin-Login fehlgeschlagen');
+        }
       } else {
         setError('Falsches Passwort');
       }
