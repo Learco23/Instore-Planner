@@ -165,13 +165,6 @@ const CampaignsPage = () => {
                   {t(`campaigns.${campaign.status}`, campaign.status)}
                 </span>
               </td>
-                    : campaign.status === 'archived'
-                    ? 'bg-[#6B7280]/10 text-[#6B7280]'
-                    : 'bg-[#F59E0B]/10 text-[#F59E0B]'
-                }`}>
-                  {campaign.status === 'archived' ? 'Archiviert' : campaign.status}
-                </span>
-              </td>
               <td className="py-3 px-4">
                 <div className="flex items-center justify-end gap-1">
                   {isArchived ? (
