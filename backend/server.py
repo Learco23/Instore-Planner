@@ -140,7 +140,7 @@ class CampaignCreate(BaseModel):
     name: str
     start_date: str
     end_date: str
-    country_id: str
+    country_id: Optional[str] = None  # Removed - countries selected at Line Item level
     programmatic_guaranteed: bool = False
     display_currency: str = "EUR"  # EUR or local currency code
 
@@ -150,7 +150,7 @@ class CampaignResponse(BaseModel):
     name: str
     start_date: str
     end_date: str
-    country_id: str
+    country_id: Optional[str] = None  # Removed - countries selected at Line Item level
     programmatic_guaranteed: bool
     status: str  # draft, active, archived
     display_currency: str
@@ -311,7 +311,7 @@ class LoopSettingsResponse(BaseModel):
     ad_share_percentage: float
 
 class PricingPreviewRequest(BaseModel):
-    country_id: str
+    country_id: Optional[str] = None  # May be None - countries can be in filter_countries
     start_date: str
     end_date: str
     spot_length: int = 10
@@ -319,6 +319,7 @@ class PricingPreviewRequest(BaseModel):
     selected_days: List[int] = [1, 2, 3, 4, 5, 6]
     selected_hours: List[int] = list(range(9, 20))
     selected_surcharges: List[str] = []  # List of surcharge IDs to apply
+    filter_countries: List[str] = []  # Multi-country selection for CPM calculation
     calculation_mode: str = "automatic"  # automatic, target_budget, manual_frequency
     target_budget: Optional[float] = None
     manual_frequency: Optional[int] = None
@@ -929,14 +930,15 @@ async def delete_campaign(campaign_id: str, user: dict = Depends(get_current_use
 # ============== PRICING CALCULATION ==============
 
 async def calculate_line_item_pricing(
-    country_id: str,
+    country_id: Optional[str],
     start_date: str,
     end_date: str,
     spot_length: int,
     selected_stores: List[str],
     selected_days: List[int],
     selected_hours: List[int],
-    selected_surcharges: List[str] = []
+    selected_surcharges: List[str] = [],
+    filter_countries: List[str] = []
 ) -> dict:
     """
     Calculate playouts, impressions, CPM, and gross price
@@ -946,25 +948,74 @@ async def calculate_line_item_pricing(
     - Impressions = AMC (Audience Measurement Count) × Playouts = Contacts/Reichweite
     - CPM = Cost per 1000 Impressions (calculated on Impressions, not Playouts)
     - Gross Price = (Impressions / 1000) × CPM
+    
+    Supports multi-country selection: calculates weighted average CPM based on store count per country.
     """
     
-    # Get loop settings
-    loop_settings = await db.loop_settings.find_one({"country_id": country_id}, {"_id": 0})
+    # Determine which countries to use for CPM calculation
+    # Priority: filter_countries from line item > country_id from campaign > derive from stores
+    countries_for_cpm = []
+    if filter_countries:
+        countries_for_cpm = filter_countries
+    elif country_id:
+        countries_for_cpm = [country_id]
+    elif selected_stores:
+        # Derive countries from selected stores
+        stores_data = await db.stores.find({"id": {"$in": selected_stores}}, {"_id": 0, "country_id": 1}).to_list(10000)
+        countries_for_cpm = list(set(s["country_id"] for s in stores_data if s.get("country_id")))
+    
+    # Get loop settings (use first country's settings or defaults)
+    primary_country = countries_for_cpm[0] if countries_for_cpm else None
+    loop_settings = await db.loop_settings.find_one({"country_id": primary_country}, {"_id": 0}) if primary_country else None
     loop_length_seconds = loop_settings["loop_length_seconds"] if loop_settings else 600
     ad_share_percentage = loop_settings["ad_share_percentage"] if loop_settings else 20.0
     
-    # Get CPM settings - now supports network-based settings
-    # First try to get network-specific CPM, fall back to country-level
-    cpm_settings = await db.cpm_settings.find_one({"country_id": country_id}, {"_id": 0})
-    
-    # Base CPM for 10 second spot (Q1-Q3)
-    base_cpm_q1q3 = cpm_settings.get("base_cpm_q1q3", 10.0) if cpm_settings else 10.0
-    # Base CPM for Q4 (October-December) 
-    base_cpm_q4 = cpm_settings.get("base_cpm_q4", 11.0) if cpm_settings else 11.0
-    # Surcharge for time targeting (when not all hours/days selected)
-    time_surcharge = cpm_settings.get("time_surcharge", 1.0) if cpm_settings else 1.0
-    # Surcharge for store targeting (when not all stores selected)
-    store_surcharge = cpm_settings.get("store_surcharge", 1.0) if cpm_settings else 1.0
+    # Calculate weighted average CPM if multiple countries
+    if len(countries_for_cpm) > 1:
+        # Get store counts per country for weighting
+        all_cpm_settings = await db.cpm_settings.find({"country_id": {"$in": countries_for_cpm}}, {"_id": 0}).to_list(100)
+        cpm_by_country = {s["country_id"]: s for s in all_cpm_settings}
+        
+        # Count stores per country from selection or all stores in those countries
+        if selected_stores:
+            stores_in_countries = await db.stores.find({"id": {"$in": selected_stores}}, {"_id": 0, "country_id": 1}).to_list(10000)
+        else:
+            stores_in_countries = await db.stores.find({"country_id": {"$in": countries_for_cpm}}, {"_id": 0, "country_id": 1}).to_list(10000)
+        
+        from collections import Counter
+        country_store_counts = Counter(s["country_id"] for s in stores_in_countries)
+        total_stores = sum(country_store_counts.values())
+        
+        # Weighted average
+        weighted_cpm_q1q3 = 0
+        weighted_cpm_q4 = 0
+        weighted_time_surcharge = 0
+        weighted_store_surcharge = 0
+        
+        for cid in countries_for_cpm:
+            weight = country_store_counts.get(cid, 0) / total_stores if total_stores > 0 else 1 / len(countries_for_cpm)
+            settings = cpm_by_country.get(cid, {})
+            weighted_cpm_q1q3 += settings.get("base_cpm_q1q3", 10.0) * weight
+            weighted_cpm_q4 += settings.get("base_cpm_q4", 11.0) * weight
+            weighted_time_surcharge += settings.get("time_surcharge", 1.0) * weight
+            weighted_store_surcharge += settings.get("store_surcharge", 1.0) * weight
+        
+        base_cpm_q1q3 = weighted_cpm_q1q3
+        base_cpm_q4 = weighted_cpm_q4
+        time_surcharge = weighted_time_surcharge
+        store_surcharge = weighted_store_surcharge
+    else:
+        # Single country or no country - use standard lookup
+        cpm_settings = await db.cpm_settings.find_one({"country_id": primary_country}, {"_id": 0}) if primary_country else None
+        
+        # Base CPM for 10 second spot (Q1-Q3)
+        base_cpm_q1q3 = cpm_settings.get("base_cpm_q1q3", 10.0) if cpm_settings else 10.0
+        # Base CPM for Q4 (October-December) 
+        base_cpm_q4 = cpm_settings.get("base_cpm_q4", 11.0) if cpm_settings else 11.0
+        # Surcharge for time targeting (when not all hours/days selected)
+        time_surcharge = cpm_settings.get("time_surcharge", 1.0) if cpm_settings else 1.0
+        # Surcharge for store targeting (when not all stores selected)
+        store_surcharge = cpm_settings.get("store_surcharge", 1.0) if cpm_settings else 1.0
     
     # Parse dates
     start = datetime.fromisoformat(start_date.replace('Z', '+00:00') if 'Z' in start_date else start_date)
@@ -1198,15 +1249,17 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         store_ids = [s["id"] for s in stores]
     
     # Get base pricing (auto-calculated) with selected surcharges
+    # Use filter_countries from line item for multi-country CPM calculation
     pricing = await calculate_line_item_pricing(
-        campaign["country_id"],
+        campaign.get("country_id"),  # May be None - countries now at line item level
         line_item.start_date,
         line_item.end_date,
         line_item.spot_length,
         store_ids,
         line_item.selected_days,
         line_item.selected_hours,
-        line_item.selected_surcharges
+        line_item.selected_surcharges,
+        line_item.filter_countries
     )
     
     cpm = pricing["cpm"]
@@ -1393,14 +1446,15 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     
     # Get base pricing (auto-calculated) with selected surcharges
     pricing = await calculate_line_item_pricing(
-        campaign["country_id"],
+        campaign.get("country_id"),  # May be None
         line_item.start_date,
         line_item.end_date,
         line_item.spot_length,
         store_ids,
         line_item.selected_days,
         line_item.selected_hours,
-        line_item.selected_surcharges
+        line_item.selected_surcharges,
+        line_item.filter_countries
     )
     
     cpm = pricing["cpm"]
@@ -1498,7 +1552,7 @@ async def preview_pricing(request: PricingPreviewRequest, user: dict = Depends(g
     pricing = await calculate_line_item_pricing(
         request.country_id, request.start_date, request.end_date, request.spot_length,
         request.selected_stores, request.selected_days, request.selected_hours,
-        request.selected_surcharges
+        request.selected_surcharges, request.filter_countries
     )
     return pricing
 
@@ -1786,7 +1840,7 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
         raise HTTPException(status_code=404, detail="Campaign not found")
     
     customer = await db.customers.find_one({"id": campaign["customer_id"]}, {"_id": 0})
-    country = await db.countries.find_one({"id": campaign["country_id"]}, {"_id": 0})
+    country = await db.countries.find_one({"id": campaign.get("country_id")}, {"_id": 0}) if campaign.get("country_id") else None
     line_items = await db.line_items.find({"campaign_id": campaign_id}, {"_id": 0}).to_list(1000)
     
     # Get all stores for line items
