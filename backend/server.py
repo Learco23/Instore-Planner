@@ -2467,19 +2467,35 @@ async def get_forecast_time_series(country_id: Optional[str] = None, days: int =
 
 @api_router.get("/forecast/heatmap")
 async def get_forecast_heatmap(country_id: Optional[str] = None, user: dict = Depends(get_current_user)):
-    """Get heatmap data based on ACTUAL AMC data from stores"""
+    """Get heatmap data showing ACTUAL fill rate from reserved/booked campaigns"""
     query = {"country_id": country_id} if country_id else {}
     stores = await db.stores.find(query, {"_id": 0}).to_list(100)
+    
+    # Get all reserved/booked campaigns
+    blocking_campaigns = await db.campaigns.find(
+        {"status": {"$in": ["reserved", "booked"]}},
+        {"_id": 0, "id": 1, "start_date": 1, "end_date": 1}
+    ).to_list(10000)
+    blocking_campaign_ids = [c["id"] for c in blocking_campaigns]
+    
+    # Get line items from blocking campaigns
+    blocking_line_items = []
+    if blocking_campaign_ids:
+        blocking_line_items = await db.line_items.find(
+            {"campaign_id": {"$in": blocking_campaign_ids}},
+            {"_id": 0, "selected_stores": 1, "filter_countries": 1, "selected_hours": 1, "playouts": 1}
+        ).to_list(10000)
     
     data = []
     hours = list(range(8, 21))
     
     for store in stores[:20]:
+        store_id = store["id"]
         amc_data = store.get("amc_data", {})
+        requests_per_hour = store.get("requests_per_hour", 48)
         
         for hour in hours:
-            # Calculate average fill rate based on AMC data
-            # Higher AMC = more attractive time slot = likely higher fill
+            # Calculate available slots from AMC data
             total_amc = 0
             count = 0
             for day_key in ["1", "2", "3", "4", "5", "6"]:  # Mon-Sat
@@ -2489,17 +2505,48 @@ async def get_forecast_heatmap(country_id: Optional[str] = None, user: dict = De
                         if amc_val:
                             total_amc += float(amc_val)
                             count += 1
-            
             avg_amc = total_amc / count if count > 0 else 0
-            # Convert AMC to a fill rate estimate (normalize to 0-100)
-            fill = min(100, int(avg_amc * 3))  # Scale factor
+            
+            # Calculate booked slots for this store/hour
+            booked_slots = 0
+            for li in blocking_line_items:
+                li_stores = li.get("selected_stores", [])
+                li_countries = li.get("filter_countries", [])
+                li_hours = li.get("selected_hours", list(range(8, 21)))
+                
+                # Check if this line item affects this store
+                store_affected = False
+                if li_stores and store_id in li_stores:
+                    store_affected = True
+                elif not li_stores and li_countries:
+                    # Country-level selection
+                    if store.get("country_id") in li_countries:
+                        store_affected = True
+                elif not li_stores and not li_countries:
+                    # All stores
+                    store_affected = True
+                
+                # Check if this hour is selected
+                if store_affected and hour in li_hours:
+                    # Estimate slots from playouts
+                    li_playouts = li.get("playouts", 0)
+                    li_stores_count = len(li_stores) if li_stores else 100  # Estimate
+                    li_hours_count = len(li_hours) if li_hours else 13
+                    slots_per_store_hour = li_playouts / (li_stores_count * li_hours_count) if li_stores_count and li_hours_count else 0
+                    booked_slots += slots_per_store_hour
+            
+            # Calculate fill rate: booked / available
+            available_slots = requests_per_hour * 6  # 6 days per week avg
+            fill_rate = min(100, int((booked_slots / available_slots) * 100)) if available_slots > 0 else 0
             
             data.append({
                 "store": store["name"][:20],
                 "store_id": store["id"],
                 "hour": hour,
-                "fill_rate": fill,
-                "amc": round(avg_amc, 2)
+                "fill_rate": fill_rate,
+                "amc": round(avg_amc, 2),
+                "booked_slots": int(booked_slots),
+                "available_slots": available_slots
             })
     
     return data
