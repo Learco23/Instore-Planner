@@ -82,7 +82,8 @@ AMC JSON Structure:
 - ✅ **Inventar Import Tab**: JSON/CSV/Excel file upload for store data with AMC values
 - ✅ **CPM & Aufschläge Tab**: New surcharge fields per country:
   - Basis Q1-Q3 (€/10s)
-  - Basis Q4 (€/10s) - Automatic Q4 surcharge
+  - Basis Q4 (€/10s) - Automatic Q4 surcharge (Oct-Dec)
+  - **Misch-CPM**: Bei Kampagnen über Q3/Q4-Grenze wird anteiliger CPM berechnet
   - Zeit-Aufschlag (€) - When not all hours/days booked
   - Store-Aufschlag (€) - When not all stores booked
 - ✅ **Länder & Stores Tab**: Country overview with store statistics (AMC data, weekly impressions, brands)
