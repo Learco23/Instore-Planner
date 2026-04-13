@@ -2142,19 +2142,28 @@ async def get_forecast_summary(
 
 @api_router.get("/forecast/time-series")
 async def get_forecast_time_series(country_id: Optional[str] = None, days: int = 30, user: dict = Depends(get_current_user)):
-    """Get time series forecast based on ACTUAL campaign bookings"""
+    """Get time series forecast based on ACTUAL campaign bookings (only booked/reserved)"""
     data = []
     base_date = datetime.now(timezone.utc)
     
-    # Get all line items with dates
-    query = {}
+    # Get only booked/reserved campaigns
+    campaign_query = {
+        "status": {"$in": ["booked", "reserved", "confirmed"]},
+        "is_archived": {"$ne": True}
+    }
     if country_id:
-        campaigns = await db.campaigns.find({"country_id": country_id, "is_archived": {"$ne": True}}, {"_id": 0, "id": 1}).to_list(10000)
-        campaign_ids = [c["id"] for c in campaigns]
-        if campaign_ids:
-            query["campaign_id"] = {"$in": campaign_ids}
+        campaign_query["country_id"] = country_id
     
-    line_items = await db.line_items.find(query, {"_id": 0}).to_list(10000)
+    campaigns = await db.campaigns.find(campaign_query, {"_id": 0, "id": 1}).to_list(10000)
+    campaign_ids = [c["id"] for c in campaigns]
+    
+    # Get line items only from booked/reserved campaigns
+    line_items = []
+    if campaign_ids:
+        line_items = await db.line_items.find(
+            {"campaign_id": {"$in": campaign_ids}}, 
+            {"_id": 0}
+        ).to_list(10000)
     
     # Get total inventory per day (from stores)
     store_query = {"country_id": country_id} if country_id else {}
