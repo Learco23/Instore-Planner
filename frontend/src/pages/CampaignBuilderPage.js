@@ -130,7 +130,7 @@ const CampaignBuilderPage = () => {
     end_date: null,
     spot_length: 10,
     selected_days: [1, 2, 3, 4, 5, 6, 7],
-    selected_hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    selected_hours: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
     selected_stores: [],
     filter_countries: [],  // Multi-country selection at line item level
     filter_cities: [],

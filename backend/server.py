@@ -1084,16 +1084,51 @@ async def calculate_line_item_pricing(
     # Track applied surcharges for reporting
     applied_surcharges = []
     
+    # Get stores to analyze available hours from AMC data
+    if selected_stores:
+        store_query = {"id": {"$in": selected_stores}}
+    elif filter_countries:
+        store_query = {"country_id": {"$in": filter_countries}}
+    elif country_id:
+        store_query = {"country_id": country_id}
+    else:
+        store_query = {}
+    
+    analysis_stores = await db.stores.find(store_query, {"_id": 0, "amc_data": 1}).to_list(1000)
+    
+    # Determine available hours from AMC data (hours where stores are open)
+    available_hours = set()
+    for store in analysis_stores:
+        amc_data = store.get('amc_data', {})
+        if amc_data:
+            for day_key in amc_data:
+                hourly = amc_data.get(day_key, [])
+                if isinstance(hourly, list):
+                    for hour, value in enumerate(hourly):
+                        if value and float(value) > 0:
+                            available_hours.add(hour)
+    
+    # Fallback if no AMC data: assume 9:00-20:00 (12 hours)
+    if not available_hours:
+        available_hours = set(range(9, 21))  # 9-20 inclusive
+    
     # AUTO SURCHARGE 1: Time targeting
-    # Applies when NOT all available hours or NOT all days are selected
-    # Standard (no surcharge): 7 days (Mon-Sun) and 12 hours (9:00-20:00)
-    full_days = 7      # All 7 days = no surcharge
-    full_hours = 12    # 9:00 - 20:00 (12 hours) = no surcharge
-    has_time_restriction = len(selected_days) < full_days or len(selected_hours) < full_hours
+    # Applies when NOT all days OR NOT all available hours are selected
+    full_days = 7  # All 7 days = no surcharge
+    full_hours = len(available_hours)  # All open hours from inventory = no surcharge
+    
+    # Count how many of the selected hours are within available hours
+    selected_available_hours = [h for h in selected_hours if h in available_hours]
+    
+    has_time_restriction = len(selected_days) < full_days or len(selected_available_hours) < full_hours
     
     if has_time_restriction:
         cpm += time_surcharge
-        applied_surcharges.append({"type": "time", "value": time_surcharge, "reason": "Zeit-Einschränkung"})
+        applied_surcharges.append({
+            "type": "time", 
+            "value": time_surcharge, 
+            "reason": f"Zeit-Einschränkung ({len(selected_days)}/7 Tage, {len(selected_available_hours)}/{full_hours} Stunden)"
+        })
     
     # AUTO SURCHARGE 2: Store targeting
     # Applies when NOT all stores are selected
