@@ -33,10 +33,18 @@
   },
   "dashboard": {
     "title": "Dashboard",
+    "subtitle": "Overview of your DOOH planning system",
     "totalImpressions": "Total Impressions",
     "totalRevenue": "Total Revenue",
     "activeCampaigns": "Active Campaigns",
-    "grossMediaValue": "Gross media value (active campaigns)"
+    "grossMediaValue": "Gross media value (active campaigns)",
+    "countries": "Countries",
+    "customers": "Customers",
+    "activeTotal": "Total Active",
+    "activeImpressions": "Active: Impressions",
+    "activeRevenue": "Active: Revenue",
+    "draftImpressions": "Draft: Impressions",
+    "draftRevenue": "Draft: Revenue"
   },
   "campaigns": {
     "title": "Campaigns",
@@ -102,12 +110,21 @@
   },
   "forecast": {
     "title": "Forecast",
+    "subtitle": "Inventory availability and revenue potential",
     "inventoryOverview": "Inventory Overview",
-    "bookedInventory": "Booked Inventory",
-    "reservedInventory": "Reserved Inventory",
-    "remainingInventory": "Remaining Inventory",
+    "bookedInventory": "Booked",
+    "reservedInventory": "Reserved",
+    "remainingInventory": "Remaining",
     "fillRate": "Fill Rate",
-    "revenue": "Revenue"
+    "revenue": "Revenue",
+    "totalInventory": "Total Inventory",
+    "revenuePotential": "Revenue Potential",
+    "activeStores": "Active Stores",
+    "fillRateTrend": "Fill Rate & Revenue Trend",
+    "countryComparison": "Country Comparison",
+    "heatmap": "Fill Rate Heatmap",
+    "allCities": "All Cities",
+    "noData": "No data available"
   },
   "stores": {
     "title": "Stores",
@@ -115,5 +132,13 @@
     "withAmcData": "With AMC Data",
     "weeklyImpressions": "Weekly Impressions",
     "brands": "Brands"
+  },
+  "users": {
+    "title": "Users",
+    "name": "Name",
+    "email": "Email",
+    "createdAt": "Created At",
+    "deleteUser": "Delete User",
+    "noUsers": "No users found"
   }
 }

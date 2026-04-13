@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { getForecastSummary, getForecastTimeSeries, getForecastHeatmap, getCountryComparison, getCountries, getStores } from '../services/api';
@@ -18,6 +19,7 @@ import {
 } from 'recharts';
 
 const ForecastPage = () => {
+  const { t } = useTranslation();
   const [countries, setCountries] = useState([]);
   const [stores, setStores] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -103,9 +105,9 @@ const ForecastPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-            Forecast Dashboard
+            {t('forecast.title')}
           </h1>
-          <p className="text-sm text-[#5E6470] mt-1">Inventory availability and revenue potential</p>
+          <p className="text-sm text-[#5E6470] mt-1">{t('forecast.subtitle', 'Inventar-Verfügbarkeit und Umsatzpotenzial')}</p>
         </div>
       </div>
 
@@ -115,10 +117,10 @@ const ForecastPage = () => {
           <div className="flex flex-wrap gap-4">
             <Select value={filterCountry} onValueChange={setFilterCountry}>
               <SelectTrigger className="w-[180px] rounded-sm border-[#E5E7EB]" data-testid="forecast-country-filter">
-                <SelectValue placeholder="All Countries" />
+                <SelectValue placeholder={t('lineItem.allCountries')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Countries</SelectItem>
+                <SelectItem value="all">{t('lineItem.allCountries')}</SelectItem>
                 {countries.map((c) => (
                   <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                 ))}
@@ -126,10 +128,10 @@ const ForecastPage = () => {
             </Select>
             <Select value={filterCity} onValueChange={setFilterCity}>
               <SelectTrigger className="w-[180px] rounded-sm border-[#E5E7EB]" data-testid="forecast-city-filter">
-                <SelectValue placeholder="All Cities" />
+                <SelectValue placeholder={t('forecast.allCities', 'Alle Städte')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Cities</SelectItem>
+                <SelectItem value="all">{t('forecast.allCities', 'Alle Städte')}</SelectItem>
                 {cities.map((city) => (
                   <SelectItem key={city} value={city}>{city}</SelectItem>
                 ))}
@@ -142,28 +144,28 @@ const ForecastPage = () => {
       {/* Summary Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard 
-          title="Total Inventory" 
+          title={t('forecast.totalInventory', 'Inventar Gesamt')} 
           value={summary?.total_inventory || 0} 
           icon={BarChart3} 
           color="bg-[#0055FF]/10 text-[#0055FF]"
           suffix=" slots"
         />
         <StatCard 
-          title="Booked" 
+          title={t('forecast.bookedInventory')} 
           value={summary?.booked_inventory || 0} 
           icon={Clock} 
           color="bg-[#10B981]/10 text-[#10B981]"
           suffix=" slots"
         />
         <StatCard 
-          title="Fill Rate" 
+          title={t('forecast.fillRate')} 
           value={summary?.fill_rate || 0} 
           icon={Percent} 
           color="bg-[#F59E0B]/10 text-[#F59E0B]"
           suffix="%"
         />
         <StatCard 
-          title="Revenue Potential" 
+          title={t('forecast.revenuePotential', 'Umsatzpotenzial')} 
           value={summary?.revenue_potential || 0} 
           icon={DollarSign} 
           color="bg-[#DF0000]/10 text-[#DF0000]"
@@ -174,21 +176,21 @@ const ForecastPage = () => {
       {/* Additional Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard 
-          title="Reserved" 
+          title={t('forecast.reservedInventory')} 
           value={summary?.reserved_inventory || 0} 
           icon={Clock} 
           color="bg-[#8B5CF6]/10 text-[#8B5CF6]"
           suffix=" slots"
         />
         <StatCard 
-          title="Remaining" 
+          title={t('forecast.remainingInventory')} 
           value={summary?.remaining_inventory || 0} 
           icon={Eye} 
           color="bg-[#EC4899]/10 text-[#EC4899]"
           suffix=" slots"
         />
         <StatCard 
-          title="Active Stores" 
+          title={t('forecast.activeStores', 'Aktive Stores')} 
           value={summary?.stores_count || 0} 
           icon={MapPin} 
           color="bg-[#14B8A6]/10 text-[#14B8A6]"
@@ -201,7 +203,7 @@ const ForecastPage = () => {
         <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-              Fill Rate & Revenue Trend
+              {t('forecast.fillRateTrend', 'Auslastungs- & Umsatztrend')}
             </CardTitle>
           </CardHeader>
           <CardContent>

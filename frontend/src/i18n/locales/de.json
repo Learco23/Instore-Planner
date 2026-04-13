@@ -33,10 +33,18 @@
   },
   "dashboard": {
     "title": "Dashboard",
+    "subtitle": "Übersicht Ihres DOOH-Planungssystems",
     "totalImpressions": "Gesamte Impressions",
     "totalRevenue": "Gesamtumsatz",
     "activeCampaigns": "Aktive Kampagnen",
-    "grossMediaValue": "Brutto-Mediawert (aktive Kampagnen)"
+    "grossMediaValue": "Brutto-Mediawert (aktive Kampagnen)",
+    "countries": "Länder",
+    "customers": "Kunden",
+    "activeTotal": "Aktiv Gesamt",
+    "activeImpressions": "Aktiv: Impressions",
+    "activeRevenue": "Aktiv: Umsatz",
+    "draftImpressions": "Geplant: Impressions",
+    "draftRevenue": "Geplant: Umsatz"
   },
   "campaigns": {
     "title": "Kampagnen",
@@ -46,7 +54,7 @@
     "startDate": "Startdatum",
     "endDate": "Enddatum",
     "status": "Status",
-    "draft": "Entwurf",
+    "draft": "Geplant",
     "booked": "Gebucht",
     "reserved": "Reserviert",
     "archived": "Archiviert",
@@ -102,12 +110,21 @@
   },
   "forecast": {
     "title": "Forecast",
+    "subtitle": "Inventar-Verfügbarkeit und Umsatzpotenzial",
     "inventoryOverview": "Inventar-Übersicht",
-    "bookedInventory": "Gebuchtes Inventar",
-    "reservedInventory": "Reserviertes Inventar",
-    "remainingInventory": "Verfügbares Inventar",
+    "bookedInventory": "Gebucht",
+    "reservedInventory": "Reserviert",
+    "remainingInventory": "Verfügbar",
     "fillRate": "Auslastung",
-    "revenue": "Umsatz"
+    "revenue": "Umsatz",
+    "totalInventory": "Inventar Gesamt",
+    "revenuePotential": "Umsatzpotenzial",
+    "activeStores": "Aktive Stores",
+    "fillRateTrend": "Auslastungs- & Umsatztrend",
+    "countryComparison": "Ländervergleich",
+    "heatmap": "Auslastungs-Heatmap",
+    "allCities": "Alle Städte",
+    "noData": "Keine Daten verfügbar"
   },
   "stores": {
     "title": "Stores",
@@ -115,5 +132,13 @@
     "withAmcData": "Mit AMC-Daten",
     "weeklyImpressions": "Wöchentl. Impressions",
     "brands": "Marken"
+  },
+  "users": {
+    "title": "Benutzer",
+    "name": "Name",
+    "email": "E-Mail",
+    "createdAt": "Erstellt am",
+    "deleteUser": "Benutzer löschen",
+    "noUsers": "Keine Benutzer gefunden"
   }
 }
