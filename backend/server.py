@@ -1946,6 +1946,7 @@ async def get_forecast_summary(
     store_id: Optional[str] = None,
     user: dict = Depends(get_current_user)
 ):
+    """Get forecast summary based on ACTUAL campaigns with status booked/reserved"""
     store_query = {}
     if country_id:
         store_query["country_id"] = country_id
@@ -1959,64 +1960,157 @@ async def get_forecast_summary(
     
     if not store_ids:
         return {
-            "total_inventory": 0, "booked_inventory": 0, "remaining_inventory": 0,
-            "fill_rate": 0, "revenue_potential": 0, "stores_count": 0
+            "total_inventory": 0, "booked_inventory": 0, "reserved_inventory": 0,
+            "remaining_inventory": 0, "fill_rate": 0, "revenue_potential": 0, 
+            "revenue_booked": 0, "stores_count": 0
         }
     
     total_weekly_impressions = sum(s.get("weekly_impressions", 0) for s in stores)
     
+    # Get CPM settings
     cpm_settings = await db.cpm_settings.find_one({"country_id": country_id} if country_id else {}, {"_id": 0})
-    base_cpm = cpm_settings["base_cpm_10s"] if cpm_settings else 23.0
+    base_cpm = cpm_settings.get("base_cpm_q1q3", cpm_settings.get("base_cpm_10s", 10.0)) if cpm_settings else 10.0
     
-    revenue_potential = (total_weekly_impressions / 1000) * base_cpm
+    # Get ACTUAL booked and reserved line items
+    # First get campaigns with status 'booked' or 'reserved'
+    campaigns = await db.campaigns.find({
+        "status": {"$in": ["booked", "reserved", "confirmed"]},
+        "is_archived": {"$ne": True}
+    }, {"_id": 0, "id": 1}).to_list(10000)
+    campaign_ids = [c["id"] for c in campaigns]
+    
+    # Get line items for these campaigns
+    booked_impressions = 0
+    reserved_impressions = 0
+    booked_revenue = 0
+    reserved_revenue = 0
+    
+    if campaign_ids:
+        line_items = await db.line_items.find({
+            "campaign_id": {"$in": campaign_ids}
+        }, {"_id": 0}).to_list(10000)
+        
+        for li in line_items:
+            # Check if any of the line item's stores are in our query
+            li_stores = set(li.get("selected_stores", []))
+            if not li_stores or li_stores.intersection(set(store_ids)):
+                campaign = await db.campaigns.find_one({"id": li["campaign_id"]}, {"_id": 0, "status": 1})
+                status = campaign.get("status", "draft") if campaign else "draft"
+                
+                impressions = li.get("impressions", 0)
+                revenue = li.get("gross_price", 0)
+                
+                if status == "booked":
+                    booked_impressions += impressions
+                    booked_revenue += revenue
+                elif status in ["reserved", "confirmed"]:
+                    reserved_impressions += impressions
+                    reserved_revenue += revenue
+    
+    remaining = max(0, total_weekly_impressions - booked_impressions - reserved_impressions)
+    fill_rate = ((booked_impressions + reserved_impressions) / total_weekly_impressions * 100) if total_weekly_impressions > 0 else 0
+    revenue_potential = (remaining / 1000) * base_cpm
     
     return {
         "total_inventory": total_weekly_impressions,
-        "booked_inventory": 0,
-        "reserved_inventory": 0,
-        "remaining_inventory": total_weekly_impressions,
-        "fill_rate": 0,
+        "booked_inventory": booked_impressions,
+        "reserved_inventory": reserved_impressions,
+        "remaining_inventory": remaining,
+        "fill_rate": round(fill_rate, 1),
         "revenue_potential": round(revenue_potential, 2),
+        "revenue_booked": round(booked_revenue, 2),
+        "revenue_reserved": round(reserved_revenue, 2),
         "stores_count": len(stores)
     }
 
 @api_router.get("/forecast/time-series")
 async def get_forecast_time_series(country_id: Optional[str] = None, days: int = 30, user: dict = Depends(get_current_user)):
-    import random
+    """Get time series forecast based on ACTUAL campaign bookings"""
     data = []
     base_date = datetime.now(timezone.utc)
     
+    # Get all line items with dates
+    query = {}
+    if country_id:
+        campaigns = await db.campaigns.find({"country_id": country_id, "is_archived": {"$ne": True}}, {"_id": 0, "id": 1}).to_list(10000)
+        campaign_ids = [c["id"] for c in campaigns]
+        if campaign_ids:
+            query["campaign_id"] = {"$in": campaign_ids}
+    
+    line_items = await db.line_items.find(query, {"_id": 0}).to_list(10000)
+    
+    # Get total inventory per day (from stores)
+    store_query = {"country_id": country_id} if country_id else {}
+    stores = await db.stores.find(store_query, {"_id": 0}).to_list(10000)
+    daily_inventory = sum(s.get("weekly_impressions", 0) for s in stores) / 7  # Daily average
+    
     for i in range(days):
         date = base_date + timedelta(days=i)
-        total = random.randint(100000, 500000)
-        booked = random.randint(int(total * 0.3), int(total * 0.8))
+        date_str = date.strftime("%Y-%m-%d")
+        
+        # Count impressions booked for this date
+        booked_for_date = 0
+        for li in line_items:
+            try:
+                start = datetime.fromisoformat(li["start_date"].replace('Z', '+00:00') if 'Z' in li["start_date"] else li["start_date"])
+                end = datetime.fromisoformat(li["end_date"].replace('Z', '+00:00') if 'Z' in li["end_date"] else li["end_date"])
+                
+                if start.date() <= date.date() <= end.date():
+                    # Calculate daily impressions for this line item
+                    total_days = max(1, (end - start).days + 1)
+                    daily_impressions = li.get("impressions", 0) / total_days
+                    booked_for_date += daily_impressions
+            except:
+                continue
+        
+        total = int(daily_inventory)
+        booked = int(booked_for_date)
+        
         data.append({
-            "date": date.strftime("%Y-%m-%d"),
+            "date": date_str,
             "total": total,
             "booked": booked,
-            "fill_rate": round(booked / total * 100, 1),
-            "revenue": round((total - booked) * 0.001 * 23, 2)
+            "fill_rate": round(booked / total * 100, 1) if total > 0 else 0,
+            "revenue": round(booked * 0.001 * 10, 2)  # Estimated revenue
         })
     
     return data
 
 @api_router.get("/forecast/heatmap")
 async def get_forecast_heatmap(country_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    """Get heatmap data based on ACTUAL AMC data from stores"""
     query = {"country_id": country_id} if country_id else {}
     stores = await db.stores.find(query, {"_id": 0}).to_list(100)
     
-    import random
     data = []
     hours = list(range(8, 21))
     
     for store in stores[:20]:
+        amc_data = store.get("amc_data", {})
+        
         for hour in hours:
-            fill = random.randint(20, 100)
+            # Calculate average fill rate based on AMC data
+            # Higher AMC = more attractive time slot = likely higher fill
+            total_amc = 0
+            count = 0
+            for day_key in ["1", "2", "3", "4", "5", "6"]:  # Mon-Sat
+                if day_key in amc_data and isinstance(amc_data[day_key], list):
+                    if hour < len(amc_data[day_key]):
+                        amc_val = amc_data[day_key][hour]
+                        if amc_val:
+                            total_amc += float(amc_val)
+                            count += 1
+            
+            avg_amc = total_amc / count if count > 0 else 0
+            # Convert AMC to a fill rate estimate (normalize to 0-100)
+            fill = min(100, int(avg_amc * 3))  # Scale factor
+            
             data.append({
                 "store": store["name"][:20],
                 "store_id": store["id"],
                 "hour": hour,
-                "fill_rate": fill
+                "fill_rate": fill,
+                "amc": round(avg_amc, 2)
             })
     
     return data
@@ -2030,17 +2124,36 @@ async def get_country_comparison(user: dict = Depends(get_current_user)):
     for country in countries:
         stores = await db.stores.count_documents({"country_id": country["id"]})
         total_impressions = 0
-        store_list = await db.stores.find({"country_id": country["id"]}, {"_id": 0, "weekly_impressions": 1}).to_list(10000)
+        store_list = await db.stores.find({"country_id": country["id"]}, {"_id": 0, "weekly_impressions": 1, "id": 1}).to_list(10000)
         total_impressions = sum(s.get("weekly_impressions", 0) for s in store_list)
+        store_ids = [s["id"] for s in store_list]
+        
+        # Get actual booked impressions for this country
+        booked_impressions = 0
+        if store_ids:
+            campaigns = await db.campaigns.find({
+                "country_id": country["id"],
+                "status": {"$in": ["booked", "reserved", "confirmed"]},
+                "is_archived": {"$ne": True}
+            }, {"_id": 0, "id": 1}).to_list(10000)
+            campaign_ids = [c["id"] for c in campaigns]
+            
+            if campaign_ids:
+                line_items = await db.line_items.find({
+                    "campaign_id": {"$in": campaign_ids}
+                }, {"_id": 0, "impressions": 1}).to_list(10000)
+                booked_impressions = sum(li.get("impressions", 0) for li in line_items)
+        
+        fill_rate = (booked_impressions / total_impressions * 100) if total_impressions > 0 else 0
         
         data.append({
             "country": country["name"],
             "country_id": country["id"],
             "stores": stores,
             "total_inventory": total_impressions,
-            "booked": 0,
-            "fill_rate": random.randint(40, 85),
-            "revenue": round(total_impressions * 0.001 * 23, 2)
+            "booked": booked_impressions,
+            "fill_rate": round(fill_rate, 1),
+            "revenue": round(booked_impressions * 0.001 * 10, 2)  # Estimated at €10 CPM
         })
     
     return data
