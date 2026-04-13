@@ -2282,8 +2282,22 @@ async def get_stats_overview(user: dict = Depends(get_current_user)):
     countries_count = await db.countries.count_documents({})
     stores_count = await db.stores.count_documents({})
     customers_count = await db.customers.count_documents({})
-    campaigns_count = await db.campaigns.count_documents({})
-    line_items = await db.line_items.find({}, {"_id": 0, "impressions": 1, "gross_price": 1}).to_list(10000)
+    
+    # Only count non-archived campaigns
+    campaigns_count = await db.campaigns.count_documents({"status": {"$ne": "archived"}})
+    
+    # Get campaign IDs that are NOT archived
+    active_campaigns = await db.campaigns.find(
+        {"status": {"$ne": "archived"}}, 
+        {"_id": 0, "id": 1}
+    ).to_list(10000)
+    active_campaign_ids = [c["id"] for c in active_campaigns]
+    
+    # Only get line items from non-archived campaigns
+    line_items = await db.line_items.find(
+        {"campaign_id": {"$in": active_campaign_ids}}, 
+        {"_id": 0, "impressions": 1, "gross_price": 1}
+    ).to_list(10000)
     
     total_impressions = sum(li.get("impressions", 0) for li in line_items)
     total_revenue = sum(li.get("gross_price", 0) for li in line_items)

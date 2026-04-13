@@ -116,7 +116,7 @@ const DashboardPage = () => {
                 <p className="text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
                   {loading ? '-' : (stats?.total_impressions || 0).toLocaleString()}
                 </p>
-                <p className="text-sm text-[#5E6470] mt-2">Across all campaigns</p>
+                <p className="text-sm text-[#5E6470] mt-2">Aktive Kampagnen</p>
               </div>
               <div className="w-12 h-12 rounded-sm bg-[#DF0000]/10 flex items-center justify-center">
                 <Eye className="w-6 h-6 text-[#DF0000]" />
@@ -133,7 +133,7 @@ const DashboardPage = () => {
                 <p className="text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
                   €{loading ? '-' : (stats?.total_revenue || 0).toLocaleString()}
                 </p>
-                <p className="text-sm text-[#5E6470] mt-2">Gross media value</p>
+                <p className="text-sm text-[#5E6470] mt-2">Brutto-Mediawert (aktive Kampagnen)</p>
               </div>
               <div className="w-12 h-12 rounded-sm bg-[#10B981]/10 flex items-center justify-center">
                 <TrendingUp className="w-6 h-6 text-[#10B981]" />
