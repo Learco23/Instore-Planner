@@ -1048,25 +1048,35 @@ async def calculate_line_item_pricing(
     start = datetime.fromisoformat(start_date.replace('Z', '+00:00') if 'Z' in start_date else start_date)
     end = datetime.fromisoformat(end_date.replace('Z', '+00:00') if 'Z' in end_date else end_date)
     
-    # Determine if campaign overlaps with Q4 (October-December)
-    # Q4 is ONLY months 10, 11, 12 - check if any day of campaign falls in Q4
-    def campaign_overlaps_q4(start_dt, end_dt):
-        """Check if campaign period overlaps with any Q4 period (Oct-Dec)"""
+    # Calculate Q4 ratio for mixed CPM (Q4 = October, November, December)
+    # Count days in Q4 vs outside Q4 for proportional CPM calculation
+    def calculate_q4_ratio(start_dt, end_dt):
+        """Calculate the ratio of days falling in Q4 (Oct-Dec) vs total days"""
+        days_in_q4 = 0
+        days_outside_q4 = 0
         current = start_dt
         while current <= end_dt:
             if current.month in [10, 11, 12]:
-                return True
-            # Move to next month
-            if current.month == 12:
-                current = current.replace(year=current.year + 1, month=1, day=1)
+                days_in_q4 += 1
             else:
-                current = current.replace(month=current.month + 1, day=1)
-        return False
+                days_outside_q4 += 1
+            current += timedelta(days=1)
+        total_days = days_in_q4 + days_outside_q4
+        return (days_in_q4 / total_days) if total_days > 0 else 0, days_in_q4, days_outside_q4
     
-    is_q4 = campaign_overlaps_q4(start, end)
+    q4_ratio, days_in_q4, days_outside_q4 = calculate_q4_ratio(start, end)
+    is_q4 = days_in_q4 > 0  # True if any day falls in Q4
+    is_full_q4 = days_outside_q4 == 0  # True if entirely in Q4
+    is_mixed = days_in_q4 > 0 and days_outside_q4 > 0  # True if spans both Q4 and non-Q4
     
-    # Start with base CPM based on season
-    base_cpm_10s = base_cpm_q4 if is_q4 else base_cpm_q1q3
+    # Calculate base CPM - weighted average if campaign spans Q4 and non-Q4
+    if is_mixed:
+        # Misch-CPM: weighted average based on days in each period
+        base_cpm_10s = (base_cpm_q4 * q4_ratio) + (base_cpm_q1q3 * (1 - q4_ratio))
+    elif is_full_q4:
+        base_cpm_10s = base_cpm_q4
+    else:
+        base_cpm_10s = base_cpm_q1q3
     
     # Calculate CPM adjusted for spot length
     cpm = base_cpm_10s * (spot_length / 10)
@@ -1257,7 +1267,11 @@ async def calculate_line_item_pricing(
         "hours_per_day": hours_per_day,
         "num_stores": num_stores,
         "applied_surcharges": applied_surcharges,
-        "is_q4": is_q4
+        "is_q4": is_q4,
+        "q4_ratio": round(q4_ratio, 2),
+        "days_in_q4": days_in_q4,
+        "days_outside_q4": days_outside_q4,
+        "is_mixed_cpm": is_mixed
     }
 
 # ============== LINE ITEMS ==============
