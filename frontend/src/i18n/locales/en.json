@@ -44,7 +44,19 @@
     "activeImpressions": "Active: Impressions",
     "activeRevenue": "Active: Revenue",
     "draftImpressions": "Draft: Impressions",
-    "draftRevenue": "Draft: Revenue"
+    "draftRevenue": "Draft: Revenue",
+    "recentCampaigns": "Recent Campaigns",
+    "viewAll": "View all",
+    "noCampaigns": "No campaigns yet",
+    "createFirst": "Create your first campaign",
+    "quickActions": "Quick Actions",
+    "createCampaign": "Create Campaign",
+    "viewStores": "View Stores",
+    "viewForecast": "View Forecast",
+    "manageCountries": "Manage Countries",
+    "activeMarkets": "Active Markets",
+    "notYetBooked": "Not yet booked/reserved",
+    "draftGrossMedia": "Gross media value (draft)"
   },
   "campaigns": {
     "title": "Campaigns",

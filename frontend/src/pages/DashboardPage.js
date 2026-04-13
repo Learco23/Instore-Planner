@@ -323,25 +323,25 @@ const DashboardPage = () => {
             <Link to="/campaigns/new" className="block">
               <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
                 <Plus className="w-4 h-4 mr-2" />
-                Create Campaign
+                {t('dashboard.createCampaign', 'Kampagne erstellen')}
               </Button>
             </Link>
-            <Link to="/import" className="block">
+            <Link to="/stores" className="block">
               <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
                 <MapPin className="w-4 h-4 mr-2" />
-                Import Stores
+                {t('dashboard.viewStores', 'Stores anzeigen')}
               </Button>
             </Link>
             <Link to="/forecast" className="block">
               <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
                 <TrendingUp className="w-4 h-4 mr-2" />
-                View Forecast
+                {t('dashboard.viewForecast', 'Forecast anzeigen')}
               </Button>
             </Link>
             <Link to="/admin" className="block">
               <Button variant="outline" className="w-full justify-start rounded-sm border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#DF0000] hover:text-[#DF0000]">
                 <Globe2 className="w-4 h-4 mr-2" />
-                Manage Countries
+                {t('dashboard.manageCountries', 'Länder verwalten')}
               </Button>
             </Link>
           </CardContent>
@@ -352,7 +352,7 @@ const DashboardPage = () => {
       {countries.length > 0 && (
         <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>Active Markets</CardTitle>
+            <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>{t('dashboard.activeMarkets', 'Aktive Märkte')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-2">

@@ -44,7 +44,19 @@
     "activeImpressions": "Aktiv: Impressions",
     "activeRevenue": "Aktiv: Umsatz",
     "draftImpressions": "Geplant: Impressions",
-    "draftRevenue": "Geplant: Umsatz"
+    "draftRevenue": "Geplant: Umsatz",
+    "recentCampaigns": "Letzte Kampagnen",
+    "viewAll": "Alle anzeigen",
+    "noCampaigns": "Noch keine Kampagnen",
+    "createFirst": "Erste Kampagne erstellen",
+    "quickActions": "Schnellaktionen",
+    "createCampaign": "Kampagne erstellen",
+    "viewStores": "Stores anzeigen",
+    "viewForecast": "Forecast anzeigen",
+    "manageCountries": "Länder verwalten",
+    "activeMarkets": "Aktive Märkte",
+    "notYetBooked": "Noch nicht gebucht/reserviert",
+    "draftGrossMedia": "Brutto-Mediawert (geplant)"
   },
   "campaigns": {
     "title": "Kampagnen",
