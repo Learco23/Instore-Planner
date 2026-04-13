@@ -14,6 +14,7 @@ import {
   getCampaign, 
   createCampaign, 
   updateCampaign,
+  updateCampaignStatus,
   getCustomers, 
   createCustomer,
   getCountries, 
@@ -52,7 +53,9 @@ import {
   Search,
   X,
   Zap,
-  Coins
+  Coins,
+  BookmarkCheck,
+  CalendarCheck
 } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 
@@ -114,8 +117,11 @@ const CampaignBuilderPage = () => {
     start_date: null,
     end_date: null,
     programmatic_guaranteed: false,
-    display_currency: 'EUR'
+    display_currency: 'EUR',
+    status: 'draft'
   });
+
+  const [campaignStatus, setCampaignStatus] = useState('draft');
 
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState({ name: '', email: '', company: '' });
@@ -216,8 +222,10 @@ const CampaignBuilderPage = () => {
         start_date: c.start_date ? new Date(c.start_date) : null,
         end_date: c.end_date ? new Date(c.end_date) : null,
         programmatic_guaranteed: c.programmatic_guaranteed || false,
-        display_currency: c.display_currency || 'EUR'
+        display_currency: c.display_currency || 'EUR',
+        status: c.status || 'draft'
       });
+      setCampaignStatus(c.status || 'draft');
       setLineItems(lineItemsRes.data);
     } catch (error) {
       toast.error('Kampagne nicht gefunden');
@@ -328,6 +336,29 @@ const CampaignBuilderPage = () => {
       toast.error('Kampagne konnte nicht gespeichert werden');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus) => {
+    if (!isEdit) {
+      toast.error('Bitte zuerst die Kampagne speichern');
+      return;
+    }
+    
+    try {
+      await updateCampaignStatus(id, newStatus);
+      setCampaignStatus(newStatus);
+      setCampaign(prev => ({ ...prev, status: newStatus }));
+      
+      const statusLabels = {
+        draft: 'Geplant',
+        reserved: 'Reserviert',
+        booked: 'Gebucht',
+        archived: 'Archiviert'
+      };
+      toast.success(`Status geändert: ${statusLabels[newStatus]}`);
+    } catch (error) {
+      toast.error('Status konnte nicht geändert werden');
     }
   };
 
@@ -652,6 +683,41 @@ const CampaignBuilderPage = () => {
               </Button>
             </>
           )}
+          
+          {/* Status Buttons - Only show for existing campaigns */}
+          {isEdit && (
+            <div className="flex items-center gap-2 px-3 py-1 bg-[#F9FAFB] rounded-sm border border-[#E5E7EB]">
+              <span className="text-xs text-[#5E6470] font-medium">Status:</span>
+              <Button 
+                variant={campaignStatus === 'draft' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => handleStatusChange('draft')}
+                className={`h-7 text-xs rounded-sm ${campaignStatus === 'draft' ? 'bg-[#6B7280] hover:bg-[#4B5563] text-white' : 'text-[#6B7280]'}`}
+                data-testid="status-draft-btn"
+              >
+                Geplant
+              </Button>
+              <Button 
+                variant={campaignStatus === 'reserved' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => handleStatusChange('reserved')}
+                className={`h-7 text-xs rounded-sm ${campaignStatus === 'reserved' ? 'bg-[#F59E0B] hover:bg-[#D97706] text-white' : 'text-[#F59E0B]'}`}
+                data-testid="status-reserved-btn"
+              >
+                <BookmarkCheck className="w-3 h-3 mr-1" /> Reserviert
+              </Button>
+              <Button 
+                variant={campaignStatus === 'booked' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => handleStatusChange('booked')}
+                className={`h-7 text-xs rounded-sm ${campaignStatus === 'booked' ? 'bg-[#10B981] hover:bg-[#059669] text-white' : 'text-[#10B981]'}`}
+                data-testid="status-booked-btn"
+              >
+                <CalendarCheck className="w-3 h-3 mr-1" /> Gebucht
+              </Button>
+            </div>
+          )}
+          
           <Button onClick={handleSaveCampaign} disabled={saving} className="bg-[#DF0000] hover:bg-[#B30000] text-white rounded-sm" data-testid="save-campaign-btn">
             <Save className="w-4 h-4 mr-2" /> {saving ? 'Speichern...' : 'Speichern'}
           </Button>

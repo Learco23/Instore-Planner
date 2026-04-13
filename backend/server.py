@@ -152,7 +152,7 @@ class CampaignResponse(BaseModel):
     end_date: str
     country_id: Optional[str] = None  # Removed - countries selected at Line Item level
     programmatic_guaranteed: bool
-    status: str  # draft, active, archived
+    status: str  # draft, reserved, booked, archived (draft = planned, doesn't block inventory)
     display_currency: str
     created_at: str
 
@@ -945,6 +945,30 @@ async def restore_campaign(campaign_id: str, user: dict = Depends(get_current_us
         raise HTTPException(status_code=404, detail="Campaign not found")
     return {"status": "restored", "campaign_id": campaign_id}
 
+@api_router.put("/campaigns/{campaign_id}/status")
+async def update_campaign_status(campaign_id: str, status: str, user: dict = Depends(get_current_user)):
+    """Update campaign status (draft, reserved, booked, archived)
+    - draft: Planned campaign, does NOT block inventory
+    - reserved: Reserved campaign, BLOCKS inventory
+    - booked: Booked/confirmed campaign, BLOCKS inventory
+    - archived: Archived, does NOT block inventory
+    """
+    valid_statuses = ["draft", "reserved", "booked", "archived"]
+    if status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
+    update_data = {"status": status, "status_updated_at": datetime.utcnow().isoformat()}
+    if status == "archived":
+        update_data["archived_at"] = datetime.utcnow().isoformat()
+    
+    result = await db.campaigns.update_one(
+        {"id": campaign_id},
+        {"$set": update_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    return {"status": status, "campaign_id": campaign_id}
+
 @api_router.delete("/campaigns/{campaign_id}")
 async def delete_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
     """Permanently delete a campaign (use archive for soft delete)"""
@@ -956,6 +980,103 @@ async def delete_campaign(campaign_id: str, user: dict = Depends(get_current_use
 
 # ============== PRICING CALCULATION ==============
 
+async def get_blocked_inventory(
+    start_date: str,
+    end_date: str,
+    store_ids: List[str],
+    selected_days: List[int],
+    selected_hours: List[int],
+    exclude_campaign_id: Optional[str] = None
+) -> dict:
+    """
+    Calculate already blocked inventory from reserved/booked campaigns.
+    Returns dict with total blocked playouts per store for the given time period.
+    
+    Only 'reserved' and 'booked' campaigns block inventory.
+    'draft' (planned) and 'archived' campaigns do NOT block inventory.
+    """
+    # Find all line items from reserved/booked campaigns that overlap with the given period
+    blocking_statuses = ["reserved", "booked"]
+    
+    # Get campaigns with blocking status
+    campaign_query = {"status": {"$in": blocking_statuses}}
+    if exclude_campaign_id:
+        campaign_query["id"] = {"$ne": exclude_campaign_id}
+    
+    blocking_campaigns = await db.campaigns.find(campaign_query, {"_id": 0, "id": 1, "start_date": 1, "end_date": 1}).to_list(1000)
+    blocking_campaign_ids = [c["id"] for c in blocking_campaigns]
+    
+    if not blocking_campaign_ids:
+        return {"total_blocked_playouts": 0, "blocked_by_store": {}}
+    
+    # Get line items from these campaigns
+    line_items = await db.line_items.find(
+        {"campaign_id": {"$in": blocking_campaign_ids}},
+        {"_id": 0}
+    ).to_list(10000)
+    
+    # Parse request dates
+    req_start = datetime.fromisoformat(start_date.replace('Z', '+00:00') if 'Z' in start_date else start_date)
+    req_end = datetime.fromisoformat(end_date.replace('Z', '+00:00') if 'Z' in end_date else end_date)
+    
+    total_blocked = 0
+    blocked_by_store = {}
+    
+    for li in line_items:
+        # Check date overlap
+        li_start = datetime.fromisoformat(li["start_date"].replace('Z', '+00:00') if 'Z' in li["start_date"] else li["start_date"])
+        li_end = datetime.fromisoformat(li["end_date"].replace('Z', '+00:00') if 'Z' in li["end_date"] else li["end_date"])
+        
+        # Check if periods overlap
+        if li_end < req_start or li_start > req_end:
+            continue  # No overlap
+        
+        # Get overlapping stores
+        li_stores = li.get("selected_stores", [])
+        li_countries = li.get("filter_countries", [])
+        
+        # If no specific stores, get all stores from countries
+        if not li_stores and li_countries:
+            stores_cursor = await db.stores.find({"country_id": {"$in": li_countries}}, {"_id": 0, "id": 1}).to_list(10000)
+            li_stores = [s["id"] for s in stores_cursor]
+        
+        # Find overlapping stores
+        overlapping_stores = set(li_stores) & set(store_ids) if store_ids else set(li_stores)
+        
+        if not overlapping_stores:
+            continue
+        
+        # Check overlapping days and hours
+        li_days = set(li.get("selected_days", [1,2,3,4,5,6,7]))
+        li_hours = set(li.get("selected_hours", list(range(8, 22))))
+        
+        overlapping_days = li_days & set(selected_days)
+        overlapping_hours = li_hours & set(selected_hours)
+        
+        if not overlapping_days or not overlapping_hours:
+            continue
+        
+        # Calculate blocked playouts for overlapping period
+        # Use playouts from line item if available, otherwise estimate
+        li_playouts = li.get("playouts", 0)
+        if li_playouts > 0:
+            # Estimate portion of playouts that overlap
+            overlap_ratio = (len(overlapping_stores) / len(li_stores)) if li_stores else 1
+            overlap_ratio *= (len(overlapping_days) / len(li_days)) if li_days else 1
+            overlap_ratio *= (len(overlapping_hours) / len(li_hours)) if li_hours else 1
+            
+            blocked = int(li_playouts * overlap_ratio)
+            total_blocked += blocked
+            
+            for store_id in overlapping_stores:
+                blocked_by_store[store_id] = blocked_by_store.get(store_id, 0) + int(blocked / len(overlapping_stores))
+    
+    return {
+        "total_blocked_playouts": total_blocked,
+        "blocked_by_store": blocked_by_store,
+        "blocking_campaigns_count": len(blocking_campaign_ids)
+    }
+
 async def calculate_line_item_pricing(
     country_id: Optional[str],
     start_date: str,
@@ -965,7 +1086,8 @@ async def calculate_line_item_pricing(
     selected_days: List[int],
     selected_hours: List[int],
     selected_surcharges: List[str] = [],
-    filter_countries: List[str] = []
+    filter_countries: List[str] = [],
+    exclude_campaign_id: Optional[str] = None  # Exclude this campaign when calculating availability
 ) -> dict:
     """
     Calculate playouts, impressions, CPM, and gross price
@@ -977,6 +1099,7 @@ async def calculate_line_item_pricing(
     - Gross Price = (Impressions / 1000) × CPM
     
     Supports multi-country selection: calculates weighted average CPM based on store count per country.
+    Now includes availability check against reserved/booked campaigns.
     """
     
     # Determine which countries to use for CPM calculation
@@ -1299,15 +1422,42 @@ async def calculate_line_item_pricing(
     # Gross price based on IMPRESSIONS (not playouts)
     gross_price = round((total_impressions / 1000) * cpm, 2)
     
-    # Calculate SHARE OF VOICE
-    # SOV = (booked slots / total available slots) × 100
-    # Total available slots = all slots in the time period (not just selected)
-    # This shows what % of the total inventory this campaign occupies
-    total_available_hours_per_day = 11  # Assume 9:00-20:00 = 11 hours
-    total_available_days_per_week = 6  # Mon-Sat
-    total_available_slots = slots_per_hour * total_available_hours_per_day * days * num_stores
-    booked_slots = total_playouts
-    share_of_voice = round((booked_slots / total_available_slots) * 100, 1) if total_available_slots > 0 else 100.0
+    # Calculate SHARE OF VOICE based on real inventory data
+    # SOV = (requested slots / available slots) × 100
+    # Available slots = total AdRequests from stores - already blocked by reserved/booked campaigns
+    
+    # Get total available AdRequests from all selected stores
+    total_ad_requests = 0
+    for store in stores:
+        store_requests_per_hour = store.get("requests_per_hour") or 48
+        # Total requests = requests_per_hour × hours × days
+        store_total_requests = store_requests_per_hour * len(available_hours) * days
+        total_ad_requests += store_total_requests
+    
+    # Get blocked inventory from reserved/booked campaigns
+    store_ids_for_blocking = [s["id"] for s in stores]
+    blocked_inventory = await get_blocked_inventory(
+        start_date=start_date,
+        end_date=end_date,
+        store_ids=store_ids_for_blocking,
+        selected_days=selected_days,
+        selected_hours=selected_hours,
+        exclude_campaign_id=exclude_campaign_id
+    )
+    
+    blocked_playouts = blocked_inventory["total_blocked_playouts"]
+    available_slots = max(0, total_ad_requests - blocked_playouts)
+    
+    # SOV = what % of AVAILABLE slots this campaign would occupy
+    # If available_slots is 0, the inventory is fully booked
+    if available_slots > 0:
+        share_of_voice = round((total_playouts / available_slots) * 100, 1)
+        share_of_voice = min(share_of_voice, 100.0)  # Cap at 100%
+    else:
+        share_of_voice = 100.0 if total_playouts > 0 else 0.0
+    
+    # Calculate fillrate (how much of total inventory is blocked)
+    fillrate = round((blocked_playouts / total_ad_requests) * 100, 1) if total_ad_requests > 0 else 0.0
     
     return {
         "playouts": int(total_playouts),
@@ -1324,7 +1474,11 @@ async def calculate_line_item_pricing(
         "q4_ratio": round(q4_ratio, 2),
         "days_in_q4": days_in_q4,
         "days_outside_q4": days_outside_q4,
-        "is_mixed_cpm": is_mixed
+        "is_mixed_cpm": is_mixed,
+        "total_ad_requests": total_ad_requests,
+        "blocked_playouts": blocked_playouts,
+        "available_slots": available_slots,
+        "fillrate": fillrate
     }
 
 # ============== LINE ITEMS ==============

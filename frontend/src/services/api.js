@@ -42,6 +42,7 @@ export const updateCampaign = (id, data) => axios.put(`${API}/campaigns/${id}`, 
 export const deleteCampaign = (id) => axios.delete(`${API}/campaigns/${id}`);
 export const archiveCampaign = (id) => axios.post(`${API}/campaigns/${id}/archive`);
 export const restoreCampaign = (id) => axios.post(`${API}/campaigns/${id}/restore`);
+export const updateCampaignStatus = (id, status) => axios.put(`${API}/campaigns/${id}/status?status=${status}`);
 
 // Line Items
 export const getLineItems = (params) => axios.get(`${API}/line-items`, { params });
