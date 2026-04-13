@@ -84,12 +84,12 @@ AMC JSON Structure:
   - Basis Q1-Q3 (€/10s)
   - Basis Q4 (€/10s) - Automatic Q4 surcharge (Oct-Dec)
   - **Misch-CPM**: Bei Kampagnen über Q3/Q4-Grenze wird anteiliger CPM berechnet
-  - Zeit-Aufschlag (€) - When not all hours/days booked
+  - Zeit-Aufschlag (€) - Wenn weniger als alle Öffnungsstunden/Tage gebucht (dynamisch aus AMC-Daten)
   - Store-Aufschlag (€) - When not all stores booked
 - ✅ **Länder & Stores Tab**: Country overview with store statistics (AMC data, weekly impressions, brands)
 - ✅ **Wählbare Aufschläge Tab** (NEW): CRUD for optional surcharges
 - ✅ Auto-creation of countries from JSON import
-- ✅ Surcharge calculation: Example Q4 + Zeit + Store = €11 + €1 + €1 = €13 CPM
+- ✅ Öffnungszeiten aus Inventardaten: 8:00-21:00 (14 Stunden) aus AMC-Werten ermittelt
 
 ### Selectable Surcharges / Wählbare Aufschläge (COMPLETED April 13, 2026)
 - ✅ Admin UI to create/edit/delete optional surcharges
