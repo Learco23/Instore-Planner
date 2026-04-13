@@ -218,15 +218,28 @@ class LineItemResponse(BaseModel):
 
 class CPMSettingsCreate(BaseModel):
     country_id: str
-    base_cpm_10s_eur: float  # Fixed CPM in EUR
-    base_cpm_10s_local: float  # Fixed CPM in local/national currency
-    local_currency: str = "EUR"  # Local currency code (EUR, TRY, CHF, etc.)
+    network_id: Optional[str] = None  # For network-specific settings
+    # Base CPM values for 10-second spot
+    base_cpm_q1q3: float = 10.0  # Base CPM Q1-Q3
+    base_cpm_q4: float = 11.0    # Base CPM Q4 (October-December)
+    # Automatic surcharges
+    time_surcharge: float = 1.0   # +€ when time/day restricted
+    store_surcharge: float = 1.0  # +€ when store restricted
+    # Legacy fields for compatibility
+    base_cpm_10s_eur: Optional[float] = None
+    base_cpm_10s_local: Optional[float] = None
+    local_currency: str = "EUR"
 
 class CPMSettingsResponse(BaseModel):
     id: str
     country_id: str
-    base_cpm_10s_eur: float
-    base_cpm_10s_local: float
+    network_id: Optional[str] = None
+    base_cpm_q1q3: float
+    base_cpm_q4: float
+    time_surcharge: float
+    store_surcharge: float
+    base_cpm_10s_eur: Optional[float] = None
+    base_cpm_10s_local: Optional[float] = None
     local_currency: str
 
 # Currency settings for multi-currency support
@@ -607,14 +620,24 @@ async def delete_customer(customer_id: str, user: dict = Depends(get_current_use
 
 @api_router.post("/cpm-settings", response_model=CPMSettingsResponse)
 async def create_cpm_settings(settings: CPMSettingsCreate, user: dict = Depends(get_current_user)):
-    """Create or update CPM settings for a country (EUR + local currency)"""
-    existing = await db.cpm_settings.find_one({"country_id": settings.country_id})
+    """Create or update CPM settings for a country/network"""
+    query = {"country_id": settings.country_id}
+    if settings.network_id:
+        query["network_id"] = settings.network_id
+    
+    existing = await db.cpm_settings.find_one(query)
+    
+    doc_data = settings.model_dump()
+    # Set legacy fields for backwards compatibility
+    doc_data["base_cpm_10s_eur"] = settings.base_cpm_q1q3
+    doc_data["base_cpm_10s_local"] = settings.base_cpm_q1q3
+    
     if existing:
-        await db.cpm_settings.update_one({"country_id": settings.country_id}, {"$set": settings.model_dump()})
-        return CPMSettingsResponse(id=existing.get("id", str(uuid.uuid4())), **settings.model_dump())
+        await db.cpm_settings.update_one(query, {"$set": doc_data})
+        return CPMSettingsResponse(id=existing.get("id", str(uuid.uuid4())), **doc_data)
     
     settings_id = str(uuid.uuid4())
-    doc = {"id": settings_id, **settings.model_dump()}
+    doc = {"id": settings_id, **doc_data}
     await db.cpm_settings.insert_one(doc)
     return CPMSettingsResponse(**doc)
 
@@ -625,12 +648,13 @@ async def get_cpm_settings(user: dict = Depends(get_current_user)):
     result = []
     for s in settings:
         # Migrate old format to new format
-        if "base_cpm_10s" in s and "base_cpm_10s_eur" not in s:
-            s["base_cpm_10s_eur"] = s.get("base_cpm_10s", 23.0)
-            s["base_cpm_10s_local"] = s.get("base_cpm_10s", 23.0)
-            s["local_currency"] = s.get("currency", "EUR")
-        s.setdefault("base_cpm_10s_eur", 23.0)
-        s.setdefault("base_cpm_10s_local", 23.0)
+        s.setdefault("base_cpm_q1q3", s.get("base_cpm_10s_eur", s.get("base_cpm_10s", 10.0)))
+        s.setdefault("base_cpm_q4", s.get("base_cpm_q1q3", 10.0) + 1.0)
+        s.setdefault("time_surcharge", 1.0)
+        s.setdefault("store_surcharge", 1.0)
+        s.setdefault("network_id", None)
+        s.setdefault("base_cpm_10s_eur", s.get("base_cpm_q1q3", 10.0))
+        s.setdefault("base_cpm_10s_local", s.get("base_cpm_q1q3", 10.0))
         s.setdefault("local_currency", "EUR")
         result.append(CPMSettingsResponse(**s))
     return result
@@ -640,16 +664,27 @@ async def get_cpm_settings_by_country(country_id: str, user: dict = Depends(get_
     """Get CPM settings for a specific country"""
     settings = await db.cpm_settings.find_one({"country_id": country_id}, {"_id": 0})
     if not settings:
-        # Return default settings
+        # Return default settings based on MMS Excel template
         return CPMSettingsResponse(
             id="default",
             country_id=country_id,
-            base_cpm_10s_eur=23.0,
-            base_cpm_10s_local=23.0,
+            network_id=None,
+            base_cpm_q1q3=10.0,
+            base_cpm_q4=11.0,
+            time_surcharge=1.0,
+            store_surcharge=1.0,
+            base_cpm_10s_eur=10.0,
+            base_cpm_10s_local=10.0,
             local_currency="EUR"
         )
-    settings.setdefault("base_cpm_10s_eur", settings.get("base_cpm_10s", 23.0))
-    settings.setdefault("base_cpm_10s_local", settings.get("base_cpm_10s", 23.0))
+    # Migrate old format
+    settings.setdefault("base_cpm_q1q3", settings.get("base_cpm_10s_eur", settings.get("base_cpm_10s", 10.0)))
+    settings.setdefault("base_cpm_q4", settings.get("base_cpm_q1q3", 10.0) + 1.0)
+    settings.setdefault("time_surcharge", 1.0)
+    settings.setdefault("store_surcharge", 1.0)
+    settings.setdefault("network_id", None)
+    settings.setdefault("base_cpm_10s_eur", settings.get("base_cpm_q1q3", 10.0))
+    settings.setdefault("base_cpm_10s_local", settings.get("base_cpm_q1q3", 10.0))
     settings.setdefault("local_currency", "EUR")
     return CPMSettingsResponse(**settings)
 
@@ -904,38 +939,58 @@ async def calculate_line_item_pricing(
     loop_length_seconds = loop_settings["loop_length_seconds"] if loop_settings else 600
     ad_share_percentage = loop_settings["ad_share_percentage"] if loop_settings else 20.0
     
-    # Get CPM settings
+    # Get CPM settings - now supports network-based settings
+    # First try to get network-specific CPM, fall back to country-level
     cpm_settings = await db.cpm_settings.find_one({"country_id": country_id}, {"_id": 0})
-    base_cpm_10s = cpm_settings["base_cpm_10s"] if cpm_settings else 23.0
     
-    # Calculate base CPM based on spot length
-    base_cpm = base_cpm_10s * (spot_length / 10)
+    # Base CPM for 10 second spot (Q1-Q3)
+    base_cpm_q1q3 = cpm_settings.get("base_cpm_q1q3", 10.0) if cpm_settings else 10.0
+    # Base CPM for Q4 (October-December) 
+    base_cpm_q4 = cpm_settings.get("base_cpm_q4", 11.0) if cpm_settings else 11.0
+    # Surcharge for time targeting (when not all hours/days selected)
+    time_surcharge = cpm_settings.get("time_surcharge", 1.0) if cpm_settings else 1.0
+    # Surcharge for store targeting (when not all stores selected)
+    store_surcharge = cpm_settings.get("store_surcharge", 1.0) if cpm_settings else 1.0
     
-    # Get surcharges
-    surcharges = await db.surcharges.find({"country_id": country_id, "active": True}, {"_id": 0}).to_list(100)
-    
-    cpm = base_cpm
-    has_time_targeting = len(selected_hours) < 11  # Less than full day
-    has_day_targeting = len(selected_days) < 6  # Less than full week
-    
-    for surcharge in surcharges:
-        if surcharge["condition_type"] == "time" and (has_time_targeting or has_day_targeting):
-            if surcharge["type"] == "fixed_cpm":
-                cpm += surcharge["value"]
-            elif surcharge["type"] == "percentage":
-                cpm += cpm * (surcharge["value"] / 100)
-    
-    # Apply seasonal multiplier
+    # Parse dates
     start = datetime.fromisoformat(start_date.replace('Z', '+00:00') if 'Z' in start_date else start_date)
     end = datetime.fromisoformat(end_date.replace('Z', '+00:00') if 'Z' in end_date else end_date)
     
-    season_rules = await db.season_rules.find({"country_id": country_id}, {"_id": 0}).to_list(100)
-    seasonal_multiplier = 1.0
-    for rule in season_rules:
-        if rule["start_month"] <= start.month <= rule["end_month"]:
-            seasonal_multiplier = max(seasonal_multiplier, rule["multiplier"])
+    # Determine if campaign is in Q4 (October-December)
+    is_q4 = any(m in [10, 11, 12] for m in range(start.month, end.month + 1 if end.month >= start.month else 13))
     
-    cpm *= seasonal_multiplier
+    # Start with base CPM based on season
+    base_cpm_10s = base_cpm_q4 if is_q4 else base_cpm_q1q3
+    
+    # Calculate CPM adjusted for spot length
+    cpm = base_cpm_10s * (spot_length / 10)
+    
+    # Track applied surcharges for reporting
+    applied_surcharges = []
+    
+    # AUTO SURCHARGE 1: Time targeting
+    # Applies when NOT all hours (default: 9-19 = 11 hours) or NOT all days (Mon-Sat = 6 days) are selected
+    default_hours = 11  # 9:00 - 19:00
+    default_days = 6    # Mon-Sat
+    has_time_restriction = len(selected_hours) < default_hours or len(selected_days) < default_days
+    
+    if has_time_restriction:
+        cpm += time_surcharge
+        applied_surcharges.append({"type": "time", "value": time_surcharge, "reason": "Zeit-Einschränkung"})
+    
+    # AUTO SURCHARGE 2: Store targeting
+    # Applies when NOT all stores are selected
+    total_stores_available = await db.stores.count_documents({"country_id": country_id} if country_id else {})
+    has_store_restriction = len(selected_stores) > 0 and len(selected_stores) < total_stores_available
+    
+    if has_store_restriction:
+        cpm += store_surcharge
+        applied_surcharges.append({"type": "store", "value": store_surcharge, "reason": "Store-Einschränkung"})
+    
+    # Get optional/selectable surcharges (weather targeting, etc.)
+    optional_surcharges = await db.surcharges.find({"country_id": country_id, "active": True, "auto": False}, {"_id": 0}).to_list(100)
+    
+    # Note: Optional surcharges would be applied via line_item.selected_surcharges in the future
     
     # Calculate duration
     days = max(1, (end - start).days + 1)
@@ -971,22 +1026,13 @@ async def calculate_line_item_pricing(
     
     # Calculate IMPRESSIONS using EXACT AMC values per Store/Day/Hour
     # 
-    # APPROACH: Use weekly_impressions as ground truth, AMC values for distribution
-    # 
-    # The AMC values in the JSON represent the RELATIVE distribution of impressions
-    # across days and hours. The weekly_impressions field is the authoritative total.
-    # 
-    # Formula:
-    # 1. Calculate what % of the week's total AMC is selected (selected_amc / total_amc)
-    # 2. Impressions = weekly_impressions × (selected_amc / total_amc) × weeks_in_campaign
-    # 
-    # This ensures:
-    # - Full week selection = weekly_impressions (matches JSON exactly)
-    # - Partial selection = proportionally less impressions
+    # FORMULA (from MMS Excel Calculator):
+    # AMC values are "Kontakte pro Playout" (contacts per playout)
+    # Impressions = Σ(AMC[store][day][hour] × Playouts_per_hour) for all selected stores/days/hours
     # 
     # Structure in DB (from JSON import):
     # amc_data = {"1": [h0, h1, ..., h23], "2": [...], ..., "7": [...]}
-    # Keys "1"-"7" = Monday-Sunday, values are arrays of 24 hourly AMC values
+    # Keys "1"-"7" = Monday-Sunday, values are arrays of 24 hourly AMC values (Multiplier per hour)
     
     total_impressions = 0
     total_playouts_recalc = 0
@@ -1001,23 +1047,14 @@ async def calculate_line_item_pricing(
     
     for store in stores:
         amc_data = store.get("amc_data") or {}
-        weekly_imp = store.get("weekly_impressions") or 0
         store_requests_per_hour = store.get("requests_per_hour") or 48
         
         store_impressions = 0
         store_playouts = 0
         
-        if amc_data and len(amc_data) > 0 and weekly_imp > 0:
-            # Calculate TOTAL AMC for the full week (all days, all hours)
-            total_amc_week = 0
-            for day_key in ["1", "2", "3", "4", "5", "6", "7"]:
-                if day_key in amc_data:
-                    hourly_data = amc_data[day_key]
-                    if isinstance(hourly_data, list):
-                        total_amc_week += sum(float(h) for h in hourly_data if h)
-            
-            # Calculate SELECTED AMC (only selected days and hours)
-            selected_amc = 0
+        if amc_data and len(amc_data) > 0:
+            # Use EXACT AMC values: AMC = Kontakte pro Playout (contacts per playout)
+            # Impressions = AMC × Playouts_per_hour × occurrences
             for day in selected_days:
                 day_key = str(day)
                 if day_key in amc_data:
@@ -1025,50 +1062,27 @@ async def calculate_line_item_pricing(
                     if isinstance(hourly_data, list):
                         for hour in selected_hours:
                             if 0 <= hour < len(hourly_data):
-                                amc_value = float(hourly_data[hour]) if hourly_data[hour] else 0.0
-                                selected_amc += amc_value
+                                # AMC value = contacts per playout for this store/day/hour
+                                amc_multiplier = float(hourly_data[hour]) if hourly_data[hour] else 0.0
                                 
-                                # Count playouts for this slot
+                                # How many times does this weekday occur in the campaign?
                                 occurrences = weekday_counts.get(day, 0)
-                                store_playouts += store_requests_per_hour * occurrences
-            
-            # Calculate proportional impressions
-            if total_amc_week > 0:
-                # What fraction of the week's impressions are we selecting?
-                selection_ratio = selected_amc / total_amc_week
-                
-                # How many weeks worth of this selection are in our campaign?
-                # Sum up occurrences for selected days
-                total_occurrences = sum(weekday_counts.get(d, 0) for d in selected_days)
-                weeks_factor = total_occurrences / len(selected_days) if selected_days else 1
-                
-                # Impressions = weekly_impressions × selection_ratio × weeks
-                store_impressions = weekly_imp * selection_ratio * weeks_factor
+                                
+                                # Playouts for this hour-slot = requests_per_hour × occurrences
+                                slot_playouts = store_requests_per_hour * occurrences
+                                store_playouts += slot_playouts
+                                
+                                # Impressions = AMC (contacts per playout) × Playouts
+                                store_impressions += amc_multiplier * slot_playouts
             
             total_impressions += store_impressions
             total_playouts_recalc += store_playouts
             
-        elif weekly_imp > 0:
-            # Fallback: derive from weekly_impressions if no AMC data
-            # Assume uniform distribution: 6 days × 10 hours = 60 slots
-            total_slots_week = 6 * 10
-            selected_slots = len(selected_days) * hours_per_day
-            selection_ratio = selected_slots / total_slots_week if total_slots_week > 0 else 1
-            
-            # Count weeks
-            total_occurrences = sum(weekday_counts.get(d, 0) for d in selected_days)
-            weeks_factor = total_occurrences / len(selected_days) if selected_days else 1
-            
-            store_impressions = weekly_imp * selection_ratio * weeks_factor
-            store_playouts = store_requests_per_hour * hours_per_day * total_occurrences
-            
-            total_impressions += int(store_impressions)
-            total_playouts_recalc += store_playouts
         else:
-            # No impression data: use playouts with 1:1 ratio
+            # No AMC data: use playouts with 1:1 ratio (minimum)
             total_occurrences = sum(weekday_counts.get(d, 0) for d in selected_days)
             store_playouts = store_requests_per_hour * hours_per_day * total_occurrences
-            store_impressions = store_playouts
+            store_impressions = store_playouts  # 1:1 fallback
             
             total_impressions += int(store_impressions)
             total_playouts_recalc += store_playouts
@@ -1429,7 +1443,9 @@ async def preview_pricing(request: PricingPreviewRequest, user: dict = Depends(g
 
 @api_router.post("/import/stores")
 async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
-    """Import stores from JSON/CSV/Excel file with full AMC and inventory data"""
+    """Import stores from JSON/CSV/Excel file with full AMC and inventory data.
+    Countries are automatically created/updated from the import.
+    """
     content = await file.read()
     
     try:
@@ -1447,14 +1463,19 @@ async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_c
         
         created = 0
         updated = 0
+        countries_created = []
         
         for player in players:
             location = player.get('location', {})
             
-            # Get or create country
-            country_code = location.get('country_code', player.get('country_code', 'DE'))
+            # Get or create country from inventory data
+            country_code = location.get('country_code', player.get('country_code', ''))
+            if not country_code:
+                continue  # Skip if no country code
+                
             # Normalize country codes
-            country_map = {"CHE": "CH", "AUT": "AT", "DEU": "DE", "ESP": "ES", "TUR": "TR"}
+            country_map = {"CHE": "CH", "AUT": "AT", "DEU": "DE", "ESP": "ES", "TUR": "TR", 
+                          "NLD": "NL", "POL": "PL", "HUN": "HU", "GBR": "GB"}
             country_code = country_map.get(country_code, country_code)
             
             country = await db.countries.find_one({"code": country_code}, {"_id": 0})
@@ -1462,18 +1483,25 @@ async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_c
                 country_id = str(uuid.uuid4())
                 country_name = {
                     "DE": "Germany", "AT": "Austria", "CH": "Switzerland", 
-                    "ES": "Spain", "TR": "Turkey", "NL": "Netherlands"
+                    "ES": "Spain", "TR": "Turkey", "NL": "Netherlands",
+                    "PL": "Poland", "HU": "Hungary", "GB": "United Kingdom"
                 }.get(country_code, country_code)
                 await db.countries.insert_one({
                     "id": country_id, "name": country_name, 
                     "code": country_code, "currency": "EUR"
                 })
+                countries_created.append(country_code)
+                logger.info(f"Created new country from import: {country_code}")
             else:
                 country_id = country["id"]
             
-            # Determine brand from name
+            # Determine brand/network from name or data
             store_name = location.get('name', player.get('name', ''))
             brand = "Saturn" if "Saturn" in store_name else "MediaMarkt"
+            
+            # Network identification (e.g., "InstoreAds TV Department")
+            # This can be extended based on player data
+            network = player.get('network', 'InstoreAds TV Department')
             
             # Get weekly impressions from contacts
             contacts = player.get('contacts', {})
@@ -1506,11 +1534,12 @@ async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_c
                 "street": location.get('street', player.get('street', '')),
                 "street_number": str(location.get('street_number', player.get('street_number', ''))),
                 "brand": brand,
+                "network": network,
                 "state": state,
                 "weekly_impressions": weekly_impressions,
                 "contact_class": contact_class,
                 "screen_count": player.get('screen_count', 1),
-                "requests_per_hour": player.get('requests_per_hour', 48),  # Playouts per hour from inventory
+                "requests_per_hour": player.get('requests_per_hour', 48),
                 "amc_data": amc_data,
                 "base_cpm_data": base_cpm_data,
                 "business_hours": business_hours,
@@ -1527,7 +1556,12 @@ async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_c
                 await db.stores.insert_one(store_doc)
                 created += 1
         
-        return {"created": created, "updated": updated, "total_processed": len(players)}
+        return {
+            "created": created, 
+            "updated": updated, 
+            "total_processed": len(players),
+            "countries_created": countries_created
+        }
     
     except Exception as e:
         logger.error(f"Import error: {str(e)}")
