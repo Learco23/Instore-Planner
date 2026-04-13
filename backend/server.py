@@ -182,6 +182,8 @@ class LineItemCreate(BaseModel):
     calculation_mode: str = "auto"
     manual_frequency: Optional[int] = None  # Frequency = Playouts per hour (e.g., 48)
     target_budget: Optional[float] = None  # For target_budget mode (in display currency)
+    # Selectable Surcharges (Wählbare Aufschläge)
+    selected_surcharges: List[str] = []  # List of surcharge IDs to apply
 
 class LineItemResponse(BaseModel):
     id: str
@@ -215,6 +217,9 @@ class LineItemResponse(BaseModel):
     calculation_mode: str = "auto"
     manual_frequency: Optional[int] = None  # Frequency = Playouts per hour
     target_budget: Optional[float] = None
+    # Selectable Surcharges
+    selected_surcharges: List[str] = []
+    applied_surcharges: List[dict] = []  # Details of applied surcharges for display
 
 class CPMSettingsCreate(BaseModel):
     country_id: str
@@ -259,21 +264,25 @@ class CurrencySettingsResponse(BaseModel):
     base_cpm_10s: float
 
 class SurchargeCreate(BaseModel):
-    country_id: str
+    country_id: Optional[str] = None  # None = applies to all countries
     name: str
-    type: str
+    description: str = ""  # Description shown to user
+    type: str  # "fixed" (€) or "percentage" (%)
     value: float
-    condition_type: str
+    condition_type: str = "optional"  # "optional" for selectable surcharges
     active: bool = True
+    auto: bool = False  # False = selectable/optional surcharge
 
 class SurchargeResponse(BaseModel):
     id: str
-    country_id: str
+    country_id: Optional[str] = None
     name: str
+    description: str = ""
     type: str
     value: float
     condition_type: str
     active: bool
+    auto: bool = False
 
 class SeasonRuleCreate(BaseModel):
     country_id: str
@@ -309,6 +318,10 @@ class PricingPreviewRequest(BaseModel):
     selected_stores: List[str] = []
     selected_days: List[int] = [1, 2, 3, 4, 5, 6]
     selected_hours: List[int] = list(range(9, 20))
+    selected_surcharges: List[str] = []  # List of surcharge IDs to apply
+    calculation_mode: str = "automatic"  # automatic, target_budget, manual_frequency
+    target_budget: Optional[float] = None
+    manual_frequency: Optional[int] = None
 
 class StoreFilterRequest(BaseModel):
     country_id: Optional[str] = None
@@ -922,7 +935,8 @@ async def calculate_line_item_pricing(
     spot_length: int,
     selected_stores: List[str],
     selected_days: List[int],
-    selected_hours: List[int]
+    selected_hours: List[int],
+    selected_surcharges: List[str] = []
 ) -> dict:
     """
     Calculate playouts, impressions, CPM, and gross price
@@ -987,10 +1001,43 @@ async def calculate_line_item_pricing(
         cpm += store_surcharge
         applied_surcharges.append({"type": "store", "value": store_surcharge, "reason": "Store-Einschränkung"})
     
-    # Get optional/selectable surcharges (weather targeting, etc.)
-    optional_surcharges = await db.surcharges.find({"country_id": country_id, "active": True, "auto": False}, {"_id": 0}).to_list(100)
+    # SELECTABLE/OPTIONAL SURCHARGES
+    # Apply surcharges selected by the user (e.g., Weather Targeting, Prime Time Boost)
+    selected_surcharge_ids = selected_surcharges if selected_surcharges else []
     
-    # Note: Optional surcharges would be applied via line_item.selected_surcharges in the future
+    if selected_surcharge_ids:
+        # Fetch selected surcharges from database
+        optional_surcharges = await db.surcharges.find(
+            {"id": {"$in": selected_surcharge_ids}, "active": True}, 
+            {"_id": 0}
+        ).to_list(100)
+        
+        for surcharge in optional_surcharges:
+            surcharge_value = surcharge.get("value", 0)
+            surcharge_type = surcharge.get("type", "fixed")
+            surcharge_name = surcharge.get("name", "Aufschlag")
+            
+            if surcharge_type == "fixed":
+                cpm += surcharge_value
+                applied_surcharges.append({
+                    "type": "optional",
+                    "id": surcharge.get("id"),
+                    "name": surcharge_name,
+                    "value": surcharge_value,
+                    "reason": f"Wählbarer Aufschlag: {surcharge_name}"
+                })
+            elif surcharge_type == "percentage":
+                # Percentage surcharge is applied on top of current CPM
+                percentage_value = cpm * (surcharge_value / 100)
+                cpm += percentage_value
+                applied_surcharges.append({
+                    "type": "optional",
+                    "id": surcharge.get("id"),
+                    "name": surcharge_name,
+                    "value": percentage_value,
+                    "percentage": surcharge_value,
+                    "reason": f"Wählbarer Aufschlag: {surcharge_name} (+{surcharge_value}%)"
+                })
     
     # Calculate duration
     days = max(1, (end - start).days + 1)
@@ -1116,7 +1163,8 @@ async def calculate_line_item_pricing(
         "days": days,
         "targeting_days": targeting_days_count,
         "hours_per_day": hours_per_day,
-        "num_stores": num_stores
+        "num_stores": num_stores,
+        "applied_surcharges": applied_surcharges
     }
 
 # ============== LINE ITEMS ==============
@@ -1149,7 +1197,7 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         stores = await db.stores.find(query, {"_id": 0, "id": 1}).to_list(10000)
         store_ids = [s["id"] for s in stores]
     
-    # Get base pricing (auto-calculated)
+    # Get base pricing (auto-calculated) with selected surcharges
     pricing = await calculate_line_item_pricing(
         campaign["country_id"],
         line_item.start_date,
@@ -1157,12 +1205,14 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         line_item.spot_length,
         store_ids,
         line_item.selected_days,
-        line_item.selected_hours
+        line_item.selected_hours,
+        line_item.selected_surcharges
     )
     
     cpm = pricing["cpm"]
     auto_playouts = pricing["playouts"]
     auto_impressions = pricing["impressions"]
+    applied_surcharges = pricing.get("applied_surcharges", [])
     
     # Calculate AMC ratio (impressions per playout)
     amc_ratio = auto_impressions / auto_playouts if auto_playouts > 0 else 1.0
@@ -1234,6 +1284,7 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         "calculation_mode": calculation_mode,
         "manual_frequency": line_item.manual_frequency,
         "target_budget": line_item.target_budget,
+        "applied_surcharges": applied_surcharges,
         "status": "draft"
     }
     await db.line_items.insert_one(doc)
@@ -1267,6 +1318,9 @@ async def get_line_items(campaign_id: Optional[str] = None, user: dict = Depends
         li.setdefault("calculation_mode", "auto")
         li.setdefault("manual_frequency", None)
         li.setdefault("target_budget", None)
+        # Surcharges defaults
+        li.setdefault("selected_surcharges", [])
+        li.setdefault("applied_surcharges", [])
         # Remove old 'contacts' field if present
         li.pop("contacts", None)
         result.append(LineItemResponse(**li))
@@ -1299,6 +1353,9 @@ async def get_line_item(line_item_id: str, user: dict = Depends(get_current_user
     line_item.setdefault("calculation_mode", "auto")
     line_item.setdefault("manual_frequency", None)
     line_item.setdefault("target_budget", None)
+    # Surcharges defaults
+    line_item.setdefault("selected_surcharges", [])
+    line_item.setdefault("applied_surcharges", [])
     line_item.pop("contacts", None)
     return LineItemResponse(**line_item)
 
@@ -1334,7 +1391,7 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         stores = await db.stores.find(query, {"_id": 0, "id": 1}).to_list(10000)
         store_ids = [s["id"] for s in stores]
     
-    # Get base pricing (auto-calculated)
+    # Get base pricing (auto-calculated) with selected surcharges
     pricing = await calculate_line_item_pricing(
         campaign["country_id"],
         line_item.start_date,
@@ -1342,12 +1399,14 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         line_item.spot_length,
         store_ids,
         line_item.selected_days,
-        line_item.selected_hours
+        line_item.selected_hours,
+        line_item.selected_surcharges
     )
     
     cpm = pricing["cpm"]
     auto_playouts = pricing["playouts"]
     auto_impressions = pricing["impressions"]
+    applied_surcharges = pricing.get("applied_surcharges", [])
     
     # Calculate AMC ratio (impressions per playout)
     amc_ratio = auto_impressions / auto_playouts if auto_playouts > 0 else 1.0
@@ -1405,7 +1464,8 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         "net_net_price": net_net_price,
         "calculation_mode": calculation_mode,
         "manual_frequency": line_item.manual_frequency,
-        "target_budget": line_item.target_budget
+        "target_budget": line_item.target_budget,
+        "applied_surcharges": applied_surcharges
     }
     await db.line_items.update_one({"id": line_item_id}, {"$set": update_data})
     
@@ -1419,6 +1479,8 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     updated.setdefault("calculation_mode", "auto")
     updated.setdefault("manual_frequency", None)
     updated.setdefault("target_budget", None)
+    updated.setdefault("selected_surcharges", [])
+    updated.setdefault("applied_surcharges", [])
     updated.pop("contacts", None)
     return LineItemResponse(**updated)
 
@@ -1435,7 +1497,8 @@ async def delete_line_item(line_item_id: str, user: dict = Depends(get_current_u
 async def preview_pricing(request: PricingPreviewRequest, user: dict = Depends(get_current_user)):
     pricing = await calculate_line_item_pricing(
         request.country_id, request.start_date, request.end_date, request.spot_length,
-        request.selected_stores, request.selected_days, request.selected_hours
+        request.selected_stores, request.selected_days, request.selected_hours,
+        request.selected_surcharges
     )
     return pricing
 

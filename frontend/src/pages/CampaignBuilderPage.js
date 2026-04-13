@@ -25,7 +25,8 @@ import {
   deleteLineItem,
   exportCampaign,
   syncToSalesforce,
-  importStoresCsvSelection
+  importStoresCsvSelection,
+  getSurcharges
 } from '../services/api';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -47,7 +48,8 @@ import {
   CheckSquare,
   Send,
   Search,
-  X
+  X,
+  Zap
 } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 
@@ -86,6 +88,7 @@ const CampaignBuilderPage = () => {
   const [stores, setStores] = useState([]);
   const [storeOptions, setStoreOptions] = useState({ cities: [], states: [], brands: [] });
   const [lineItems, setLineItems] = useState([]);
+  const [availableSurcharges, setAvailableSurcharges] = useState([]);
 
   const [campaign, setCampaign] = useState({
     name: '',
@@ -123,7 +126,9 @@ const CampaignBuilderPage = () => {
     // Calculation mode: "auto" | "manual_frequency" | "target_budget"
     calculation_mode: 'auto',
     manual_frequency: null,
-    target_budget: null
+    target_budget: null,
+    // Selectable surcharges
+    selected_surcharges: []
   });
   
   // All stores from all countries for line item selection
@@ -166,12 +171,15 @@ const CampaignBuilderPage = () => {
 
   const fetchInitialData = async () => {
     try {
-      const [customersRes, countriesRes] = await Promise.all([
+      const [customersRes, countriesRes, surchargesRes] = await Promise.all([
         getCustomers(),
-        getCountries()
+        getCountries(),
+        getSurcharges()
       ]);
       setCustomers(customersRes.data);
       setCountries(countriesRes.data);
+      // Filter only active, non-auto surcharges
+      setAvailableSurcharges(surchargesRes.data.filter(s => s.active && !s.auto));
     } catch (error) {
       toast.error('Daten konnten nicht geladen werden');
     } finally {
@@ -439,7 +447,8 @@ const CampaignBuilderPage = () => {
       ae_percent: lineItem.ae_percent || 0,
       calculation_mode: lineItem.calculation_mode || 'auto',
       manual_frequency: lineItem.manual_frequency || null,
-      target_budget: lineItem.target_budget || null
+      target_budget: lineItem.target_budget || null,
+      selected_surcharges: lineItem.selected_surcharges || []
     });
     setShowLineItem(true);
   };
@@ -477,7 +486,8 @@ const CampaignBuilderPage = () => {
       ae_percent: 0,
       calculation_mode: 'auto',
       manual_frequency: null,
-      target_budget: null
+      target_budget: null,
+      selected_surcharges: []
     });
   };
 
@@ -1089,6 +1099,66 @@ const CampaignBuilderPage = () => {
                 </div>
               </div>
             </div>
+
+            {/* Selectable Surcharges Section */}
+            {availableSurcharges.length > 0 && (
+              <div className="space-y-4 p-4 bg-white border border-[#E5E7EB] rounded-sm">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[#DF0000]" />
+                  <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#0A0A0A]">Wählbare Aufschläge</Label>
+                </div>
+                <p className="text-xs text-[#5E6470]">
+                  Optionale Premium-Features, die den CPM erhöhen
+                </p>
+                <div className="space-y-2">
+                  {availableSurcharges.map((surcharge) => {
+                    const isSelected = lineItemForm.selected_surcharges.includes(surcharge.id);
+                    return (
+                      <div 
+                        key={surcharge.id}
+                        className={`p-3 border rounded-sm cursor-pointer transition-all ${
+                          isSelected 
+                            ? 'border-[#DF0000] bg-[#FEF2F2]' 
+                            : 'border-[#E5E7EB] hover:border-[#DF0000]/50'
+                        }`}
+                        onClick={() => {
+                          const newSelected = isSelected
+                            ? lineItemForm.selected_surcharges.filter(id => id !== surcharge.id)
+                            : [...lineItemForm.selected_surcharges, surcharge.id];
+                          setLineItemForm({ ...lineItemForm, selected_surcharges: newSelected });
+                        }}
+                        data-testid={`surcharge-option-${surcharge.id}`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-3">
+                            <Checkbox 
+                              checked={isSelected}
+                              className="data-[state=checked]:bg-[#DF0000] data-[state=checked]:border-[#DF0000]"
+                            />
+                            <div>
+                              <p className="font-medium text-sm">{surcharge.name}</p>
+                              {surcharge.description && (
+                                <p className="text-xs text-[#5E6470]">{surcharge.description}</p>
+                              )}
+                            </div>
+                          </div>
+                          <span className="text-sm font-semibold text-[#DF0000]">
+                            {surcharge.type === 'percentage' 
+                              ? `+${surcharge.value}%` 
+                              : `+€${surcharge.value.toFixed(2)}`}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {lineItemForm.selected_surcharges.length > 0 && (
+                  <div className="text-xs text-[#5E6470] mt-2">
+                    {lineItemForm.selected_surcharges.length} Aufschlag(e) ausgewählt
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Store Selection - Full Granular Multi-Select */}
             <div className="space-y-4 p-4 bg-white border border-[#E5E7EB] rounded-sm">

@@ -4,12 +4,18 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Switch } from '../components/ui/switch';
 import { 
   getCountries, 
   getCPMSettings,
   createCPMSettings,
   getStores,
-  importStores
+  importStores,
+  getSurcharges,
+  createSurcharge,
+  updateSurcharge,
+  deleteSurcharge
 } from '../services/api';
 import { toast } from 'sonner';
 import { 
@@ -21,17 +27,33 @@ import {
   Database,
   AlertCircle,
   CheckCircle2,
-  Loader2
+  Loader2,
+  Plus,
+  Trash2,
+  Zap,
+  Edit2
 } from 'lucide-react';
 
 const AdminPage = () => {
   const [countries, setCountries] = useState([]);
   const [cpmSettings, setCpmSettings] = useState([]);
   const [stores, setStores] = useState([]);
+  const [surcharges, setSurcharges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const fileInputRef = useRef(null);
+  
+  // Surcharge form state
+  const [showSurchargeForm, setShowSurchargeForm] = useState(false);
+  const [editingSurcharge, setEditingSurcharge] = useState(null);
+  const [surchargeForm, setSurchargeForm] = useState({
+    name: '',
+    description: '',
+    type: 'fixed',
+    value: 1.0,
+    active: true
+  });
 
   useEffect(() => {
     loadData();
@@ -40,14 +62,16 @@ const AdminPage = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [countriesRes, cpmRes, storesRes] = await Promise.all([
+      const [countriesRes, cpmRes, storesRes, surchargesRes] = await Promise.all([
         getCountries(),
         getCPMSettings(),
-        getStores()
+        getStores(),
+        getSurcharges()
       ]);
       setCountries(countriesRes.data);
       setCpmSettings(cpmRes.data);
       setStores(storesRes.data);
+      setSurcharges(surchargesRes.data.filter(s => !s.auto));
     } catch (error) {
       toast.error('Failed to load data');
     } finally {
@@ -81,6 +105,70 @@ const AdminPage = () => {
     } catch (error) {
       toast.error('Speichern fehlgeschlagen');
     }
+  };
+
+  // Surcharge handlers
+  const handleCreateSurcharge = async () => {
+    try {
+      const response = await createSurcharge({
+        ...surchargeForm,
+        condition_type: 'optional',
+        auto: false
+      });
+      setSurcharges(prev => [...prev, response.data]);
+      setSurchargeForm({ name: '', description: '', type: 'fixed', value: 1.0, active: true });
+      setShowSurchargeForm(false);
+      toast.success('Aufschlag erstellt');
+    } catch (error) {
+      toast.error('Erstellen fehlgeschlagen');
+    }
+  };
+
+  const handleUpdateSurcharge = async () => {
+    if (!editingSurcharge) return;
+    try {
+      const response = await updateSurcharge(editingSurcharge.id, {
+        ...surchargeForm,
+        condition_type: 'optional',
+        auto: false
+      });
+      setSurcharges(prev => prev.map(s => s.id === editingSurcharge.id ? response.data : s));
+      setEditingSurcharge(null);
+      setSurchargeForm({ name: '', description: '', type: 'fixed', value: 1.0, active: true });
+      setShowSurchargeForm(false);
+      toast.success('Aufschlag aktualisiert');
+    } catch (error) {
+      toast.error('Aktualisieren fehlgeschlagen');
+    }
+  };
+
+  const handleDeleteSurcharge = async (id) => {
+    if (!window.confirm('Aufschlag wirklich löschen?')) return;
+    try {
+      await deleteSurcharge(id);
+      setSurcharges(prev => prev.filter(s => s.id !== id));
+      toast.success('Aufschlag gelöscht');
+    } catch (error) {
+      toast.error('Löschen fehlgeschlagen');
+    }
+  };
+
+  const startEditSurcharge = (surcharge) => {
+    setEditingSurcharge(surcharge);
+    setSurchargeForm({
+      name: surcharge.name,
+      description: surcharge.description || '',
+      type: surcharge.type,
+      value: surcharge.value,
+      active: surcharge.active
+    });
+    setShowSurchargeForm(true);
+  };
+
+  const cancelSurchargeEdit = () => {
+    setEditingSurcharge(null);
+    setSurchargeForm({ name: '', description: '', type: 'fixed', value: 1.0, active: true });
+    setShowSurchargeForm(false);
   };
 
   // Import handler
@@ -232,6 +320,13 @@ const AdminPage = () => {
           >
             <Globe2 className="w-4 h-4 mr-2" />
             Länder & Stores
+          </TabsTrigger>
+          <TabsTrigger 
+            value="surcharges" 
+            className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
+          >
+            <Zap className="w-4 h-4 mr-2" />
+            Wählbare Aufschläge
           </TabsTrigger>
         </TabsList>
 
@@ -493,6 +588,195 @@ const AdminPage = () => {
                   })}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Selectable Surcharges Tab */}
+        <TabsContent value="surcharges">
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardHeader className="pb-4">
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
+                    <Zap className="w-5 h-5" />
+                    Wählbare Aufschläge
+                  </CardTitle>
+                  <p className="text-sm text-[#5E6470]">
+                    Optionale Aufschläge, die im Campaign Builder ausgewählt werden können
+                  </p>
+                </div>
+                <Button
+                  onClick={() => {
+                    setEditingSurcharge(null);
+                    setSurchargeForm({ name: '', description: '', type: 'fixed', value: 1.0, active: true });
+                    setShowSurchargeForm(true);
+                  }}
+                  className="bg-[#DF0000] hover:bg-[#B30000] rounded-sm"
+                  data-testid="add-surcharge-btn"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Neuer Aufschlag
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {/* Surcharge Form */}
+              {showSurchargeForm && (
+                <div className="mb-6 p-4 border border-[#E5E7EB] rounded-sm bg-[#F9FAFB]">
+                  <h3 className="font-semibold mb-4">
+                    {editingSurcharge ? 'Aufschlag bearbeiten' : 'Neuer Aufschlag'}
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Name *</Label>
+                      <Input
+                        value={surchargeForm.name}
+                        onChange={(e) => setSurchargeForm({...surchargeForm, name: e.target.value})}
+                        placeholder="z.B. Weather Targeting"
+                        className="mt-1"
+                        data-testid="surcharge-name-input"
+                      />
+                    </div>
+                    <div>
+                      <Label>Beschreibung</Label>
+                      <Input
+                        value={surchargeForm.description}
+                        onChange={(e) => setSurchargeForm({...surchargeForm, description: e.target.value})}
+                        placeholder="Beschreibung für Kunden"
+                        className="mt-1"
+                        data-testid="surcharge-description-input"
+                      />
+                    </div>
+                    <div>
+                      <Label>Typ</Label>
+                      <Select
+                        value={surchargeForm.type}
+                        onValueChange={(value) => setSurchargeForm({...surchargeForm, type: value})}
+                      >
+                        <SelectTrigger className="mt-1" data-testid="surcharge-type-select">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="fixed">Fest (€ pro CPM)</SelectItem>
+                          <SelectItem value="percentage">Prozentual (%)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Wert {surchargeForm.type === 'percentage' ? '(%)' : '(€)'}</Label>
+                      <Input
+                        type="number"
+                        step="0.5"
+                        value={surchargeForm.value}
+                        onChange={(e) => setSurchargeForm({...surchargeForm, value: parseFloat(e.target.value) || 0})}
+                        className="mt-1"
+                        data-testid="surcharge-value-input"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 mt-6">
+                      <Switch
+                        checked={surchargeForm.active}
+                        onCheckedChange={(checked) => setSurchargeForm({...surchargeForm, active: checked})}
+                        data-testid="surcharge-active-switch"
+                      />
+                      <Label>Aktiv</Label>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 mt-4">
+                    <Button
+                      onClick={editingSurcharge ? handleUpdateSurcharge : handleCreateSurcharge}
+                      disabled={!surchargeForm.name}
+                      className="bg-[#DF0000] hover:bg-[#B30000] rounded-sm"
+                      data-testid="save-surcharge-btn"
+                    >
+                      <Save className="w-4 h-4 mr-2" />
+                      {editingSurcharge ? 'Aktualisieren' : 'Erstellen'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={cancelSurchargeEdit}
+                      className="rounded-sm"
+                    >
+                      Abbrechen
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Surcharges List */}
+              {surcharges.length === 0 ? (
+                <div className="text-center py-8 text-[#5E6470]">
+                  <Zap className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>Keine wählbaren Aufschläge vorhanden.</p>
+                  <p className="text-sm">Erstellen Sie Aufschläge, die Kunden im Campaign Builder auswählen können.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {surcharges.map((surcharge) => (
+                    <div 
+                      key={surcharge.id}
+                      className={`p-4 border rounded-sm ${surcharge.active ? 'border-[#E5E7EB]' : 'border-[#E5E7EB] bg-[#F9FAFB] opacity-60'}`}
+                      data-testid={`surcharge-item-${surcharge.id}`}
+                    >
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold">{surcharge.name}</h3>
+                            {!surcharge.active && (
+                              <span className="text-xs bg-[#E5E7EB] px-2 py-0.5 rounded">Inaktiv</span>
+                            )}
+                          </div>
+                          {surcharge.description && (
+                            <p className="text-sm text-[#5E6470] mt-1">{surcharge.description}</p>
+                          )}
+                          <div className="mt-2 flex items-center gap-4 text-sm">
+                            <span className="font-medium text-[#DF0000]">
+                              {surcharge.type === 'percentage' 
+                                ? `+${surcharge.value}%` 
+                                : `+€${surcharge.value.toFixed(2)}`}
+                            </span>
+                            <span className="text-[#5E6470]">
+                              {surcharge.type === 'percentage' ? 'auf CPM' : 'pro CPM'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => startEditSurcharge(surcharge)}
+                            className="h-8 w-8 p-0"
+                            data-testid={`edit-surcharge-${surcharge.id}`}
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteSurcharge(surcharge.id)}
+                            className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
+                            data-testid={`delete-surcharge-${surcharge.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Info Box */}
+              <div className="mt-6 p-4 bg-[#FEF3C7] rounded-sm border border-[#F59E0B]/30">
+                <p className="font-medium text-[#92400E] mb-2">Wie funktionieren wählbare Aufschläge?</p>
+                <ul className="text-sm text-[#92400E] space-y-1">
+                  <li>• Aufschläge erscheinen im Campaign Builder bei der Line Item Erstellung</li>
+                  <li>• <strong>Fest (€):</strong> Wird direkt zum CPM addiert (z.B. CPM €10 + €2 = €12)</li>
+                  <li>• <strong>Prozentual (%):</strong> Wird auf den aktuellen CPM berechnet (z.B. €10 + 15% = €11.50)</li>
+                  <li>• Mehrere Aufschläge können kombiniert werden</li>
+                </ul>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
