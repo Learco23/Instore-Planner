@@ -16,6 +16,7 @@ import { Input } from './components/ui/input';
 import { Button } from './components/ui/button';
 import { Lock, AlertCircle } from 'lucide-react';
 import './App.css';
+import './i18n';
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();

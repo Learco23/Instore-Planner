@@ -1,7 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from 'react-i18next';
+import { languages } from '../i18n';
 import { Button } from './ui/button';
+import { 
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from './ui/popover';
 import { 
   LayoutDashboard, 
   Megaphone, 
@@ -10,19 +17,24 @@ import {
   BarChart3, 
   LogOut,
   Monitor,
-  User
+  User,
+  Globe
 } from 'lucide-react';
 
 const Layout = ({ children }) => {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const { t, i18n } = useTranslation();
+  const [langOpen, setLangOpen] = useState(false);
+
+  const currentLang = languages.find(l => l.code === i18n.language) || languages[0];
 
   const navigation = [
-    { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { name: 'Campaigns', href: '/campaigns', icon: Megaphone },
-    { name: 'Stores', href: '/stores', icon: MapPin },
-    { name: 'Forecast', href: '/forecast', icon: BarChart3 },
-    { name: 'Admin', href: '/admin', icon: Settings },
+    { name: t('nav.dashboard'), href: '/', icon: LayoutDashboard },
+    { name: t('nav.campaigns'), href: '/campaigns', icon: Megaphone },
+    { name: t('nav.stores'), href: '/stores', icon: MapPin },
+    { name: t('nav.forecast'), href: '/forecast', icon: BarChart3 },
+    { name: t('nav.admin'), href: '/admin', icon: Settings },
   ];
 
   const isActive = (href) => {
@@ -82,6 +94,43 @@ const Layout = ({ children }) => {
             >
               <LogOut className="w-4 h-4" />
             </Button>
+
+            {/* Language Selector */}
+            <Popover open={langOpen} onOpenChange={setLangOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-[#5E6470] hover:text-[#DF0000] hover:bg-[#F9FAFB] rounded-sm gap-1.5"
+                  data-testid="language-selector"
+                >
+                  <Globe className="w-4 h-4" />
+                  <span className="text-sm">{currentLang.flag}</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-48 p-1" align="end">
+                <div className="space-y-0.5">
+                  {languages.map((lang) => (
+                    <button
+                      key={lang.code}
+                      onClick={() => {
+                        i18n.changeLanguage(lang.code);
+                        setLangOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded-sm transition-colors ${
+                        i18n.language === lang.code
+                          ? 'bg-[#DF0000] text-white'
+                          : 'hover:bg-[#F9FAFB] text-[#5E6470]'
+                      }`}
+                      data-testid={`lang-${lang.code}`}
+                    >
+                      <span>{lang.flag}</span>
+                      <span>{lang.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
       </header>

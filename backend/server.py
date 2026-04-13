@@ -747,6 +747,11 @@ async def get_currency_settings(user: dict = Depends(get_current_user)):
     """Get all currency settings"""
     settings = await db.currency_settings.find({}, {"_id": 0}).to_list(100)
     
+    # Ensure all settings have an id (fix for old data)
+    for s in settings:
+        s.setdefault("id", str(uuid.uuid4()))
+        s.setdefault("symbol", s.get("currency_code", "€"))
+    
     # Add default EUR if not exists
     has_eur = any(s.get("currency_code") == "EUR" for s in settings)
     if not has_eur:

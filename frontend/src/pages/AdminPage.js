@@ -6,6 +6,7 @@ import { Label } from '../components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Switch } from '../components/ui/switch';
+import { useTranslation } from 'react-i18next';
 import { 
   getCountries, 
   getCPMSettings,
@@ -16,13 +17,17 @@ import {
   createSurcharge,
   updateSurcharge,
   deleteSurcharge,
-  deleteCountry
+  deleteCountry,
+  getCurrencySettings,
+  createCurrencySettings,
+  deleteCurrencySettings
 } from '../services/api';
 import { toast } from 'sonner';
 import { 
   Globe2, 
   DollarSign, 
   Upload,
+  Coins,
   Settings,
   Save,
   Database,
@@ -36,10 +41,12 @@ import {
 } from 'lucide-react';
 
 const AdminPage = () => {
+  const { t } = useTranslation();
   const [countries, setCountries] = useState([]);
   const [cpmSettings, setCpmSettings] = useState([]);
   const [stores, setStores] = useState([]);
   const [surcharges, setSurcharges] = useState([]);
+  const [currencies, setCurrencies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
@@ -56,6 +63,16 @@ const AdminPage = () => {
     active: true
   });
 
+  // Currency form state
+  const [showCurrencyForm, setShowCurrencyForm] = useState(false);
+  const [currencyForm, setCurrencyForm] = useState({
+    currency_code: '',
+    currency_name: '',
+    symbol: '',
+    exchange_rate_to_eur: 1.0,
+    base_cpm_10s: 10.0
+  });
+
   useEffect(() => {
     loadData();
   }, []);
@@ -63,16 +80,18 @@ const AdminPage = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [countriesRes, cpmRes, storesRes, surchargesRes] = await Promise.all([
+      const [countriesRes, cpmRes, storesRes, surchargesRes, currenciesRes] = await Promise.all([
         getCountries(),
         getCPMSettings(),
         getStores(),
-        getSurcharges()
+        getSurcharges(),
+        getCurrencySettings()
       ]);
       setCountries(countriesRes.data);
       setCpmSettings(cpmRes.data);
       setStores(storesRes.data);
       setSurcharges(surchargesRes.data.filter(s => !s.auto));
+      setCurrencies(currenciesRes.data);
     } catch (error) {
       toast.error('Failed to load data');
     } finally {
@@ -170,6 +189,51 @@ const AdminPage = () => {
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Löschen fehlgeschlagen');
     }
+  };
+
+  // Currency handlers
+  const handleCreateCurrency = async () => {
+    if (!currencyForm.currency_code || !currencyForm.currency_name) {
+      toast.error('Code und Name sind Pflichtfelder');
+      return;
+    }
+    try {
+      const response = await createCurrencySettings(currencyForm);
+      setCurrencies(prev => [...prev, response.data]);
+      setCurrencyForm({
+        currency_code: '',
+        currency_name: '',
+        symbol: '',
+        exchange_rate_to_eur: 1.0,
+        base_cpm_10s: 10.0
+      });
+      setShowCurrencyForm(false);
+      toast.success('Währung erstellt');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Erstellen fehlgeschlagen');
+    }
+  };
+
+  const handleDeleteCurrency = async (code) => {
+    if (!window.confirm(`Währung "${code}" wirklich löschen?`)) return;
+    try {
+      await deleteCurrencySettings(code);
+      setCurrencies(prev => prev.filter(c => c.currency_code !== code));
+      toast.success('Währung gelöscht');
+    } catch (error) {
+      toast.error('Löschen fehlgeschlagen');
+    }
+  };
+
+  const quickAddCurrency = (code, name, symbol, rate) => {
+    setCurrencyForm({
+      currency_code: code,
+      currency_name: name,
+      symbol: symbol,
+      exchange_rate_to_eur: rate,
+      base_cpm_10s: 10.0
+    });
+    setShowCurrencyForm(true);
   };
 
   const startEditSurcharge = (surcharge) => {
@@ -324,28 +388,35 @@ const AdminPage = () => {
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Database className="w-4 h-4 mr-2" />
-            Inventar Import
+            {t('admin.inventoryImport')}
           </TabsTrigger>
           <TabsTrigger 
             value="pricing" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <DollarSign className="w-4 h-4 mr-2" />
-            CPM & Aufschläge
+            {t('admin.cpmSurcharges')}
           </TabsTrigger>
           <TabsTrigger 
             value="countries" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Globe2 className="w-4 h-4 mr-2" />
-            Länder & Stores
+            {t('admin.countriesStores')}
           </TabsTrigger>
           <TabsTrigger 
             value="surcharges" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Zap className="w-4 h-4 mr-2" />
-            Wählbare Aufschläge
+            {t('admin.selectableSurcharges')}
+          </TabsTrigger>
+          <TabsTrigger 
+            value="currencies" 
+            className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
+          >
+            <Coins className="w-4 h-4 mr-2" />
+            {t('admin.currencies')}
           </TabsTrigger>
         </TabsList>
 
@@ -808,6 +879,203 @@ const AdminPage = () => {
                   <li>• Mehrere Aufschläge können kombiniert werden</li>
                 </ul>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Currencies Tab */}
+        <TabsContent value="currencies">
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardHeader className="pb-4">
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
+                    <Coins className="w-5 h-5" />
+                    {t('currency.title')}
+                  </CardTitle>
+                  <p className="text-sm text-[#5E6470]">
+                    {t('currency.subtitle')}
+                  </p>
+                </div>
+                <Button
+                  onClick={() => {
+                    setCurrencyForm({
+                      currency_code: '',
+                      currency_name: '',
+                      symbol: '',
+                      exchange_rate_to_eur: 1.0,
+                      base_cpm_10s: 10.0
+                    });
+                    setShowCurrencyForm(true);
+                  }}
+                  className="bg-[#DF0000] hover:bg-[#B30000] rounded-sm"
+                  data-testid="add-currency-btn"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  {t('currency.addCurrency')}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {/* Quick Add Buttons */}
+              <div className="mb-6">
+                <Label className="text-xs text-[#5E6470]">{t('currency.quickAdd')}</Label>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {[
+                    { code: 'CHF', name: 'Schweizer Franken', symbol: 'CHF', rate: 0.93 },
+                    { code: 'GBP', name: 'British Pound', symbol: '£', rate: 0.86 },
+                    { code: 'PLN', name: 'Polish Zloty', symbol: 'zł', rate: 4.32 },
+                    { code: 'HUF', name: 'Hungarian Forint', symbol: 'Ft', rate: 395.0 },
+                    { code: 'TRY', name: 'Turkish Lira', symbol: '₺', rate: 34.5 },
+                    { code: 'USD', name: 'US Dollar', symbol: '$', rate: 1.08 },
+                  ].filter(c => !currencies.find(cur => cur.currency_code === c.code)).map(c => (
+                    <Button
+                      key={c.code}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => quickAddCurrency(c.code, c.name, c.symbol, c.rate)}
+                      className="rounded-sm"
+                    >
+                      + {c.code}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Currency Form */}
+              {showCurrencyForm && (
+                <div className="mb-6 p-4 border border-[#E5E7EB] rounded-sm bg-[#F9FAFB]">
+                  <h3 className="font-semibold mb-4">{t('currency.addCurrency')}</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <Label>{t('currency.code')} *</Label>
+                      <Input
+                        value={currencyForm.currency_code}
+                        onChange={(e) => setCurrencyForm({...currencyForm, currency_code: e.target.value.toUpperCase()})}
+                        placeholder="z.B. CHF"
+                        maxLength={3}
+                        className="mt-1"
+                        data-testid="currency-code-input"
+                      />
+                    </div>
+                    <div>
+                      <Label>{t('currency.name')} *</Label>
+                      <Input
+                        value={currencyForm.currency_name}
+                        onChange={(e) => setCurrencyForm({...currencyForm, currency_name: e.target.value})}
+                        placeholder="z.B. Schweizer Franken"
+                        className="mt-1"
+                        data-testid="currency-name-input"
+                      />
+                    </div>
+                    <div>
+                      <Label>{t('currency.symbol')}</Label>
+                      <Input
+                        value={currencyForm.symbol}
+                        onChange={(e) => setCurrencyForm({...currencyForm, symbol: e.target.value})}
+                        placeholder="z.B. CHF oder Fr."
+                        className="mt-1"
+                        data-testid="currency-symbol-input"
+                      />
+                    </div>
+                    <div>
+                      <Label>{t('currency.exchangeRate')}</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={currencyForm.exchange_rate_to_eur}
+                        onChange={(e) => setCurrencyForm({...currencyForm, exchange_rate_to_eur: parseFloat(e.target.value) || 1})}
+                        className="mt-1"
+                        data-testid="currency-rate-input"
+                      />
+                    </div>
+                    <div>
+                      <Label>Basis CPM (10s)</Label>
+                      <Input
+                        type="number"
+                        step="0.5"
+                        value={currencyForm.base_cpm_10s}
+                        onChange={(e) => setCurrencyForm({...currencyForm, base_cpm_10s: parseFloat(e.target.value) || 10})}
+                        className="mt-1"
+                        data-testid="currency-cpm-input"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-2 mt-4">
+                    <Button
+                      onClick={handleCreateCurrency}
+                      disabled={!currencyForm.currency_code || !currencyForm.currency_name}
+                      className="bg-[#DF0000] hover:bg-[#B30000] rounded-sm"
+                      data-testid="save-currency-btn"
+                    >
+                      <Save className="w-4 h-4 mr-2" />
+                      {t('common.create')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => setShowCurrencyForm(false)}
+                      className="rounded-sm"
+                    >
+                      {t('common.cancel')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Default Currency Info */}
+              <div className="mb-4 p-3 bg-[#F0FDF4] border border-[#22C55E]/30 rounded-sm">
+                <p className="text-sm text-[#166534]">
+                  <strong>{t('currency.defaultCurrency')}:</strong> EUR (€) - Alle CPM-Werte basieren auf Euro
+                </p>
+              </div>
+
+              {/* Currencies List */}
+              {currencies.length === 0 ? (
+                <div className="text-center py-8 text-[#5E6470]">
+                  <Coins className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>Keine Fremdwährungen angelegt.</p>
+                  <p className="text-sm">EUR ist die Standardwährung.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB]">
+                        <th className="text-left py-3 px-2 font-semibold text-[#5E6470]">{t('currency.code')}</th>
+                        <th className="text-left py-3 px-2 font-semibold text-[#5E6470]">{t('currency.name')}</th>
+                        <th className="text-left py-3 px-2 font-semibold text-[#5E6470]">{t('currency.symbol')}</th>
+                        <th className="text-right py-3 px-2 font-semibold text-[#5E6470]">{t('currency.exchangeRate')}</th>
+                        <th className="text-right py-3 px-2 font-semibold text-[#5E6470]">Basis CPM</th>
+                        <th className="text-right py-3 px-2 font-semibold text-[#5E6470]">{t('common.actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {currencies.map((currency) => (
+                        <tr key={currency.currency_code} className="border-b border-[#E5E7EB] hover:bg-[#F9FAFB]">
+                          <td className="py-3 px-2 font-mono font-semibold">{currency.currency_code}</td>
+                          <td className="py-3 px-2">{currency.currency_name}</td>
+                          <td className="py-3 px-2">{currency.symbol || currency.currency_code}</td>
+                          <td className="py-3 px-2 text-right">{currency.exchange_rate_to_eur?.toFixed(2) || '1.00'}</td>
+                          <td className="py-3 px-2 text-right font-semibold text-[#DF0000]">
+                            {currency.symbol || currency.currency_code} {currency.base_cpm_10s?.toFixed(2) || '10.00'}
+                          </td>
+                          <td className="py-3 px-2 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteCurrency(currency.currency_code)}
+                              className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
+                              data-testid={`delete-currency-${currency.currency_code}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
