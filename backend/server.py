@@ -1131,13 +1131,30 @@ async def calculate_line_item_pricing(
         })
     
     # AUTO SURCHARGE 2: Store targeting
-    # Applies when NOT all stores are selected
-    total_stores_available = await db.stores.count_documents({"country_id": country_id} if country_id else {})
-    has_store_restriction = len(selected_stores) > 0 and len(selected_stores) < total_stores_available
+    # Applies ONLY when individual stores are selected (not whole countries)
+    # NO surcharge if: whole countries are selected via filter_countries, or no specific stores selected
+    has_store_restriction = False
+    
+    if selected_stores and len(selected_stores) > 0:
+        # Check if selected stores cover all stores in the selected countries
+        if filter_countries and len(filter_countries) > 0:
+            # Get total stores in selected countries
+            total_stores_in_countries = await db.stores.count_documents({"country_id": {"$in": filter_countries}})
+            # Store restriction only if fewer stores selected than available in those countries
+            has_store_restriction = len(selected_stores) < total_stores_in_countries
+        elif country_id:
+            # Legacy: single country mode
+            total_stores_in_country = await db.stores.count_documents({"country_id": country_id})
+            has_store_restriction = len(selected_stores) < total_stores_in_country
+        else:
+            # No country filter - compare against all stores
+            total_stores_available = await db.stores.count_documents({})
+            has_store_restriction = len(selected_stores) < total_stores_available
+    # If no specific stores selected (whole countries selected) → no store surcharge
     
     if has_store_restriction:
         cpm += store_surcharge
-        applied_surcharges.append({"type": "store", "value": store_surcharge, "reason": "Store-Einschränkung"})
+        applied_surcharges.append({"type": "store", "value": store_surcharge, "reason": "Store-Einschränkung (nicht alle Stores im Land)"})
     
     # SELECTABLE/OPTIONAL SURCHARGES
     # Apply surcharges selected by the user (e.g., Weather Targeting, Prime Time Boost)
