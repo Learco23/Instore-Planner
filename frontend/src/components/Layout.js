@@ -8,12 +8,9 @@ import {
   MapPin, 
   Settings, 
   BarChart3, 
-  Upload,
   LogOut,
   Monitor,
-  User,
-  ChevronRight,
-  Database
+  User
 } from 'lucide-react';
 
 const Layout = ({ children }) => {
@@ -25,9 +22,7 @@ const Layout = ({ children }) => {
     { name: 'Campaigns', href: '/campaigns', icon: Megaphone },
     { name: 'Stores', href: '/stores', icon: MapPin },
     { name: 'Forecast', href: '/forecast', icon: BarChart3 },
-    { name: 'Import', href: '/import', icon: Upload },
     { name: 'Admin', href: '/admin', icon: Settings },
-    { name: 'Inventory', href: '/inventory', icon: Database },
   ];
 
   const isActive = (href) => {

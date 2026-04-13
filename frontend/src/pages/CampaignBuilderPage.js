@@ -148,13 +148,6 @@ const CampaignBuilderPage = () => {
     }
   }, [id]);
 
-  useEffect(() => {
-    if (campaign.country_id) {
-      fetchStores(campaign.country_id);
-      fetchStoreOptions(campaign.country_id);
-    }
-  }, [campaign.country_id]);
-
   // Fetch all stores when line item dialog opens (for multi-country selection)
   useEffect(() => {
     if (showLineItem && countries.length > 0) {
@@ -254,7 +247,7 @@ const CampaignBuilderPage = () => {
   };
 
   const handleSaveCampaign = async () => {
-    if (!campaign.name || !campaign.customer_id || !campaign.country_id || !campaign.start_date || !campaign.end_date) {
+    if (!campaign.name || !campaign.customer_id || !campaign.start_date || !campaign.end_date) {
       toast.error('Bitte alle Pflichtfelder ausfüllen');
       return;
     }
@@ -437,7 +430,7 @@ const CampaignBuilderPage = () => {
       selected_days: lineItem.selected_days || [1, 2, 3, 4, 5, 6],
       selected_hours: lineItem.selected_hours || [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
       selected_stores: lineItem.selected_stores || [],
-      filter_countries: lineItem.filter_countries || (campaign.country_id ? [campaign.country_id] : []),
+      filter_countries: lineItem.filter_countries || [],
       filter_cities: lineItem.filter_cities || [],
       filter_states: lineItem.filter_states || [],
       filter_zips: lineItem.filter_zips || [],
@@ -476,7 +469,7 @@ const CampaignBuilderPage = () => {
       selected_days: [1, 2, 3, 4, 5, 6],
       selected_hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
       selected_stores: [],
-      filter_countries: campaign?.country_id ? [campaign.country_id] : [],
+      filter_countries: [],
       filter_cities: [],
       filter_states: [],
       filter_zips: [],
@@ -642,20 +635,7 @@ const CampaignBuilderPage = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Land *</Label>
-                  <Select value={campaign.country_id} onValueChange={(v) => setCampaign({ ...campaign, country_id: v })}>
-                    <SelectTrigger className="rounded-sm border-[#E5E7EB]" data-testid="country-select">
-                      <SelectValue placeholder="Land auswählen" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {countries.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>{c.name} ({c.code})</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Startdatum *</Label>
                   <Popover>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Toaster } from './components/ui/sonner';
@@ -10,9 +10,11 @@ import CampaignBuilderPage from './pages/CampaignBuilderPage';
 import StoresPage from './pages/StoresPage';
 import AdminPage from './pages/AdminPage';
 import ForecastPage from './pages/ForecastPage';
-import ImportPage from './pages/ImportPage';
-import InventoryManagementPage from './pages/InventoryManagementPage';
 import Layout from './components/Layout';
+import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { Input } from './components/ui/input';
+import { Button } from './components/ui/button';
+import { Lock, AlertCircle } from 'lucide-react';
 import './App.css';
 
 const ProtectedRoute = ({ children }) => {
@@ -27,6 +29,91 @@ const ProtectedRoute = ({ children }) => {
   }
   
   return isAuthenticated ? children : <Navigate to="/login" replace />;
+};
+
+// Admin Protected Route with separate password
+const AdminProtectedRoute = ({ children }) => {
+  const { isAuthenticated, loading } = useAuth();
+  const [adminAuthenticated, setAdminAuthenticated] = useState(
+    sessionStorage.getItem('adminAuth') === 'true'
+  );
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F9FAFB]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#DF0000]"></div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!adminAuthenticated) {
+    const handleAdminLogin = (e) => {
+      e.preventDefault();
+      if (password === 'MMS-Admin-2024!') {
+        sessionStorage.setItem('adminAuth', 'true');
+        setAdminAuthenticated(true);
+        setError('');
+      } else {
+        setError('Falsches Passwort');
+      }
+    };
+
+    return (
+      <Layout>
+        <div className="max-w-md mx-auto mt-20">
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardHeader className="text-center pb-4">
+              <div className="w-16 h-16 bg-[#DF0000]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Lock className="w-8 h-8 text-[#DF0000]" />
+              </div>
+              <CardTitle className="text-xl font-semibold" style={{ fontFamily: 'Manrope' }}>
+                Admin-Bereich
+              </CardTitle>
+              <p className="text-sm text-[#5E6470] mt-2">
+                Bitte geben Sie das Admin-Passwort ein
+              </p>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleAdminLogin} className="space-y-4">
+                <div>
+                  <Input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Admin-Passwort"
+                    className="text-center"
+                    data-testid="admin-password-input"
+                    autoFocus
+                  />
+                </div>
+                {error && (
+                  <div className="flex items-center gap-2 text-red-500 text-sm justify-center">
+                    <AlertCircle className="w-4 h-4" />
+                    {error}
+                  </div>
+                )}
+                <Button 
+                  type="submit" 
+                  className="w-full bg-[#DF0000] hover:bg-[#B30000] rounded-sm"
+                  data-testid="admin-login-btn"
+                >
+                  Anmelden
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </Layout>
+    );
+  }
+
+  return children;
 };
 
 const AppRoutes = () => {
@@ -49,10 +136,11 @@ const AppRoutes = () => {
       <Route path="/campaigns/new" element={<ProtectedRoute><Layout><CampaignBuilderPage /></Layout></ProtectedRoute>} />
       <Route path="/campaigns/:id" element={<ProtectedRoute><Layout><CampaignBuilderPage /></Layout></ProtectedRoute>} />
       <Route path="/stores" element={<ProtectedRoute><Layout><StoresPage /></Layout></ProtectedRoute>} />
-      <Route path="/admin" element={<ProtectedRoute><Layout><AdminPage /></Layout></ProtectedRoute>} />
+      <Route path="/admin" element={<AdminProtectedRoute><Layout><AdminPage /></Layout></AdminProtectedRoute>} />
       <Route path="/forecast" element={<ProtectedRoute><Layout><ForecastPage /></Layout></ProtectedRoute>} />
-      <Route path="/import" element={<ProtectedRoute><Layout><ImportPage /></Layout></ProtectedRoute>} />
-      <Route path="/inventory" element={<ProtectedRoute><Layout><InventoryManagementPage /></Layout></ProtectedRoute>} />
+      {/* Redirect old routes to admin */}
+      <Route path="/import" element={<Navigate to="/admin" replace />} />
+      <Route path="/inventory" element={<Navigate to="/admin" replace />} />
     </Routes>
   );
 };
