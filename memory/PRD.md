@@ -63,10 +63,20 @@ AMC JSON Structure:
 - ✅ **Frequenz (Option A)** - User gibt Playouts/Stunde ein → System berechnet Playouts = Frequenz × Stores × Stunden × Tage
 - ✅ **Ziel-Budget (Option B)** - User gibt Budget ein → System zeigt erreichbare Playouts/Impressions
 
-### Multi-Currency Support
-- ✅ Currency Settings in Admin Panel
+### Multi-Currency Support (UPDATED April 13, 2026)
+- ✅ Currency Settings in Admin Panel (Währungen Tab)
 - ✅ Fixed CPM per Currency (no automatic exchange rates)
-- ✅ Quick Add Buttons: CHF, PLN, HUF, GBP
+- ✅ Quick Add Buttons: CHF, PLN, HUF, GBP, TRY, USD
+- ✅ **Campaign Builder Currency Dropdown** - User can select display currency per campaign
+- ✅ Price conversion using exchange_rate_to_eur
+- ✅ EUR is protected base currency (cannot be deleted)
+- ✅ New currencies appear immediately in Campaign Builder dropdown
+
+### Multi-Language Support / i18n (NEW April 13, 2026)
+- ✅ 8 Languages: Deutsch, English, Español, Türkçe, Nederlands, Italiano, Magyar, Polski
+- ✅ Language Selector in Header (flag + dropdown)
+- ✅ Translation files: /app/frontend/src/i18n/locales/*.json
+- ✅ react-i18next integration with browser language detection
 
 ### Admin Panel Refactoring (COMPLETED April 13, 2026)
 - ✅ **Inventar Import Tab**: JSON/CSV/Excel file upload for store data with AMC values
@@ -193,24 +203,25 @@ AMC JSON Structure:
 - ✅ Discount Financials in Excel Export
 - ✅ Admin Panel Refactoring with Surcharge UI (April 13, 2026)
 - ✅ Wählbare Aufschläge / Selectable Surcharges (April 13, 2026)
+- ✅ Multi-Language Support / i18n (April 13, 2026)
+- ✅ Currency Selection in Campaign Builder (April 13, 2026)
 
 ### P1 - Next
 - [ ] Salesforce API integration (waiting for credentials)
-- [ ] Currency toggle in Campaign Builder UI (switch display currency)
+- [ ] Multi-currency display in Excel exports
 
 ### P2 - Nice to Have
 - [ ] Real-time availability sync
-- [ ] Multi-currency display in exports
 - [ ] Campaign approval workflow
 - [ ] Email notifications
 - [ ] Historical performance dashboard
-- [ ] server.py Refactoring (currently >2300 lines - should be split into separate route/service files)
+- [ ] server.py Refactoring (currently >2400 lines - should be split into separate route/service files)
 
 ### Known Issues
 - Duplicate countries in database (e.g., "CHE" with code "CHE" and "Switzerland" with code "CH") - non-critical
 - Legacy surcharges use type "fixed_cpm" instead of "fixed" - non-critical
 
 ## Test Reports
-- Latest: /app/test_reports/ (if available)
+- Latest: /app/test_reports/iteration_5.json (Currency & i18n - 100% passed)
 - Backend API: Verified working
 - Frontend: Verified working
