@@ -15,7 +15,8 @@ import {
   getSurcharges,
   createSurcharge,
   updateSurcharge,
-  deleteSurcharge
+  deleteSurcharge,
+  deleteCountry
 } from '../services/api';
 import { toast } from 'sonner';
 import { 
@@ -150,6 +151,24 @@ const AdminPage = () => {
       toast.success('Aufschlag gelöscht');
     } catch (error) {
       toast.error('Löschen fehlgeschlagen');
+    }
+  };
+
+  const handleDeleteCountry = async (countryId, countryName, storeCount) => {
+    let confirmMessage = `Land "${countryName}" wirklich löschen?`;
+    if (storeCount > 0) {
+      confirmMessage = `Land "${countryName}" hat ${storeCount} Stores. Alle Stores werden ebenfalls gelöscht. Fortfahren?`;
+    }
+    
+    if (!window.confirm(confirmMessage)) return;
+    
+    try {
+      await deleteCountry(countryId, storeCount > 0);
+      setCountries(prev => prev.filter(c => c.id !== countryId));
+      setStores(prev => prev.filter(s => s.country_id !== countryId));
+      toast.success(storeCount > 0 ? `Land und ${storeCount} Stores gelöscht` : 'Land gelöscht');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Löschen fehlgeschlagen');
     }
   };
 
@@ -562,9 +581,21 @@ const AdminPage = () => {
                             <h3 className="font-semibold text-lg">{country.name}</h3>
                             <p className="text-sm text-[#5E6470]">Code: {country.code}</p>
                           </div>
-                          <div className="text-right">
-                            <p className="text-2xl font-bold text-[#DF0000]">{countryStores.length}</p>
-                            <p className="text-xs text-[#5E6470]">Stores</p>
+                          <div className="flex items-start gap-4">
+                            <div className="text-right">
+                              <p className="text-2xl font-bold text-[#DF0000]">{countryStores.length}</p>
+                              <p className="text-xs text-[#5E6470]">Stores</p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteCountry(country.id, country.name, countryStores.length)}
+                              className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                              data-testid={`delete-country-${country.id}`}
+                              title="Land löschen"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
                           </div>
                         </div>
                         <div className="mt-4 grid grid-cols-3 gap-4 text-sm">

@@ -494,11 +494,33 @@ async def get_countries(user: dict = Depends(get_current_user)):
     return [CountryResponse(**c) for c in countries]
 
 @api_router.delete("/countries/{country_id}")
-async def delete_country(country_id: str, user: dict = Depends(get_current_user)):
+async def delete_country(country_id: str, force: bool = False, user: dict = Depends(get_current_user)):
+    # Check if stores exist for this country
+    stores_count = await db.stores.count_documents({"country_id": country_id})
+    
+    if stores_count > 0 and not force:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Land hat {stores_count} Stores. Verwenden Sie force=true um trotzdem zu löschen."
+        )
+    
+    # Delete related data
+    if force and stores_count > 0:
+        await db.stores.delete_many({"country_id": country_id})
+    
+    # Delete CPM settings for this country
+    await db.cpm_settings.delete_many({"country_id": country_id})
+    
+    # Delete the country
     result = await db.countries.delete_one({"id": country_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Country not found")
-    return {"status": "deleted"}
+    
+    return {
+        "status": "deleted", 
+        "stores_deleted": stores_count if force else 0,
+        "message": f"Land und {stores_count} Stores gelöscht" if force and stores_count > 0 else "Land gelöscht"
+    }
 
 # ============== STORES ==============
 

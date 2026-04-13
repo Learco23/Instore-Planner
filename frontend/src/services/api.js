@@ -19,7 +19,7 @@ export const verifyResetToken = (token) => axios.get(`${API}/auth/password-reset
 // Countries
 export const getCountries = () => axios.get(`${API}/countries`);
 export const createCountry = (data) => axios.post(`${API}/countries`, data);
-export const deleteCountry = (id) => axios.delete(`${API}/countries/${id}`);
+export const deleteCountry = (id, force = false) => axios.delete(`${API}/countries/${id}?force=${force}`);
 
 // Stores
 export const getStores = (params) => axios.get(`${API}/stores`, { params });
