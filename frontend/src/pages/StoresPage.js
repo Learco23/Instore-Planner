@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -9,6 +10,7 @@ import { MapPin, Search, Trash2, Filter } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 
 const StoresPage = () => {
+  const { t } = useTranslation();
   const [stores, setStores] = useState([]);
   const [countries, setCountries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,7 +32,7 @@ const StoresPage = () => {
       setCountries(countriesRes.data);
       await fetchStores();
     } catch (error) {
-      toast.error('Failed to load data');
+      toast.error(t('common.loadError', 'Daten konnten nicht geladen werden'));
     }
   };
 
@@ -44,20 +46,20 @@ const StoresPage = () => {
       const response = await getStores(params);
       setStores(response.data);
     } catch (error) {
-      toast.error('Failed to load stores');
+      toast.error(t('stores.loadError', 'Stores konnten nicht geladen werden'));
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this store?')) return;
+    if (!window.confirm(t('stores.deleteConfirm', 'Diesen Store löschen?'))) return;
     try {
       await deleteStore(id);
       setStores(stores.filter(s => s.id !== id));
-      toast.success('Store deleted');
+      toast.success(t('stores.deleted', 'Store gelöscht'));
     } catch (error) {
-      toast.error('Failed to delete store');
+      toast.error(t('stores.deleteError', 'Store konnte nicht gelöscht werden'));
     }
   };
 
@@ -82,10 +84,10 @@ const StoresPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-            Stores
+            {t('stores.title')}
           </h1>
           <p className="text-sm text-[#5E6470] mt-1">
-            {stores.length} stores across {countries.length} countries
+            {t('stores.storeCount', '{{count}} Stores in {{countries}} Ländern', { count: stores.length, countries: countries.length })}
           </p>
         </div>
       </div>
@@ -97,7 +99,7 @@ const StoresPage = () => {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5E6470]" />
               <Input
-                placeholder="Search stores by name, city, or ZIP..."
+                placeholder={t('stores.searchPlaceholder', 'Stores nach Name, Stadt oder PLZ suchen...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10 rounded-sm border-[#E5E7EB]"
@@ -106,10 +108,10 @@ const StoresPage = () => {
             </div>
             <Select value={filterCountry} onValueChange={setFilterCountry}>
               <SelectTrigger className="w-full sm:w-[200px] rounded-sm border-[#E5E7EB]" data-testid="filter-country-select">
-                <SelectValue placeholder="All Countries" />
+                <SelectValue placeholder={t('lineItem.allCountries')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Countries</SelectItem>
+                <SelectItem value="all">{t('lineItem.allCountries')}</SelectItem>
                 {countries.map((country) => (
                   <SelectItem key={country.id} value={country.id}>
                     {country.name} ({country.code})
@@ -123,7 +125,7 @@ const StoresPage = () => {
               className="rounded-sm border-[#E5E7EB]"
             >
               <Filter className="w-4 h-4 mr-2" />
-              Apply
+              {t('common.apply', 'Anwenden')}
             </Button>
           </div>
         </CardContent>
@@ -134,7 +136,7 @@ const StoresPage = () => {
         <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-              Store Locations
+              {t('stores.storeLocations', 'Store-Standorte')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -148,7 +150,7 @@ const StoresPage = () => {
         <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-              Store List ({filteredStores.length})
+              {t('stores.storeList', 'Store-Liste')} ({filteredStores.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -159,8 +161,8 @@ const StoresPage = () => {
             ) : filteredStores.length === 0 ? (
               <div className="p-8 text-center text-[#5E6470]">
                 <MapPin className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No stores found</p>
-                <p className="text-sm mt-1">Try importing stores from the Import page</p>
+                <p>{t('stores.noStores', 'Keine Stores gefunden')}</p>
+                <p className="text-sm mt-1">{t('stores.tryImport', 'Versuchen Sie, Stores über die Import-Seite zu importieren')}</p>
               </div>
             ) : (
               <div className="max-h-[400px] overflow-y-auto">

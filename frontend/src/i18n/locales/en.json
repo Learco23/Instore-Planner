@@ -60,6 +60,7 @@
   },
   "campaigns": {
     "title": "Campaigns",
+    "subtitle": "Manage your advertising campaigns",
     "newCampaign": "New Campaign",
     "campaignName": "Campaign Name",
     "customer": "Customer",
@@ -70,6 +71,12 @@
     "booked": "Booked",
     "reserved": "Reserved",
     "archived": "Archived",
+    "active": "Active",
+    "archive": "Archive",
+    "campaign": "Campaign",
+    "period": "Period",
+    "searchCampaigns": "Search campaigns...",
+    "allCustomers": "All Customers",
     "lineItems": "Line Items",
     "addLineItem": "Add Line Item",
     "impressions": "Impressions",
@@ -135,6 +142,7 @@
     "fillRateTrend": "Fill Rate & Revenue Trend",
     "countryComparison": "Country Comparison",
     "heatmap": "Fill Rate Heatmap",
+    "hoursStores": "Hours × Stores",
     "allCities": "All Cities",
     "noData": "No data available"
   },
@@ -143,7 +151,17 @@
     "totalStores": "Total Stores",
     "withAmcData": "With AMC Data",
     "weeklyImpressions": "Weekly Impressions",
-    "brands": "Brands"
+    "brands": "Brands",
+    "storeCount": "{{count}} stores in {{countries}} countries",
+    "searchPlaceholder": "Search stores by name, city, or ZIP...",
+    "storeLocations": "Store Locations",
+    "storeList": "Store List",
+    "noStores": "No stores found",
+    "tryImport": "Try importing stores from the Admin section",
+    "deleteConfirm": "Really delete this store?",
+    "deleted": "Store deleted",
+    "loadError": "Could not load stores",
+    "deleteError": "Could not delete store"
   },
   "users": {
     "title": "Users",
@@ -152,5 +170,15 @@
     "createdAt": "Created At",
     "deleteUser": "Delete User",
     "noUsers": "No users found"
+  },
+  "common": {
+    "actions": "Actions",
+    "apply": "Apply",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "loading": "Loading...",
+    "loadError": "Could not load data"
   }
 }

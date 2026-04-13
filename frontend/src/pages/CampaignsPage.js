@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 
 const CampaignsPage = () => {
+  const { t } = useTranslation();
   const [campaigns, setCampaigns] = useState([]);
   const [archivedCampaigns, setArchivedCampaigns] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -123,11 +125,11 @@ const CampaignsPage = () => {
       <table className="w-full">
         <thead>
           <tr className="border-b border-[#E5E7EB] bg-[#F9FAFB]">
-            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Kampagne</th>
-            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Kunde</th>
-            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Zeitraum</th>
-            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Status</th>
-            <th className="text-right py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Aktionen</th>
+            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">{t('campaigns.campaign', 'Kampagne')}</th>
+            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">{t('campaigns.customer')}</th>
+            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">{t('campaigns.period', 'Zeitraum')}</th>
+            <th className="text-left py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">{t('campaigns.status')}</th>
+            <th className="text-right py-3 px-4 text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470]">{t('common.actions', 'Aktionen')}</th>
           </tr>
         </thead>
         <tbody>
@@ -154,8 +156,15 @@ const CampaignsPage = () => {
               </td>
               <td className="py-3 px-4">
                 <span className={`text-xs px-2 py-1 rounded-sm font-medium ${
-                  campaign.status === 'active' 
+                  campaign.status === 'booked' 
                     ? 'bg-[#10B981]/10 text-[#10B981]'
+                    : campaign.status === 'reserved'
+                    ? 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                    : 'bg-[#6B7280]/10 text-[#6B7280]'
+                }`}>
+                  {t(`campaigns.${campaign.status}`, campaign.status)}
+                </span>
+              </td>
                     : campaign.status === 'archived'
                     ? 'bg-[#6B7280]/10 text-[#6B7280]'
                     : 'bg-[#F59E0B]/10 text-[#F59E0B]'
@@ -232,14 +241,14 @@ const CampaignsPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-            Kampagnen
+            {t('campaigns.title')}
           </h1>
-          <p className="text-sm text-[#5E6470] mt-1">Verwalten Sie Ihre Werbekampagnen</p>
+          <p className="text-sm text-[#5E6470] mt-1">{t('campaigns.subtitle', 'Verwalten Sie Ihre Werbekampagnen')}</p>
         </div>
         <Link to="/campaigns/new">
           <Button className="bg-[#DF0000] hover:bg-[#B30000] text-white rounded-sm h-9" data-testid="create-campaign-btn">
             <Plus className="w-4 h-4 mr-2" />
-            Neue Kampagne
+            {t('campaigns.newCampaign')}
           </Button>
         </Link>
       </div>
@@ -252,14 +261,14 @@ const CampaignsPage = () => {
             className="data-[state=active]:bg-white data-[state=active]:text-[#0A0A0A] rounded-sm px-4"
           >
             <Calendar className="w-4 h-4 mr-2" />
-            Aktiv ({campaigns.length})
+            {t('campaigns.active', 'Aktiv')} ({campaigns.length})
           </TabsTrigger>
           <TabsTrigger 
             value="archived" 
             className="data-[state=active]:bg-white data-[state=active]:text-[#0A0A0A] rounded-sm px-4"
           >
             <FolderArchive className="w-4 h-4 mr-2" />
-            Archiv ({archivedCampaigns.length})
+            {t('campaigns.archive', 'Archiv')} ({archivedCampaigns.length})
           </TabsTrigger>
         </TabsList>
 
@@ -270,7 +279,7 @@ const CampaignsPage = () => {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5E6470]" />
                 <Input
-                  placeholder="Kampagnen suchen..."
+                  placeholder={t('campaigns.searchCampaigns', 'Kampagnen suchen...')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 rounded-sm border-[#E5E7EB]"
@@ -279,10 +288,10 @@ const CampaignsPage = () => {
               </div>
               <Select value={filterCustomer} onValueChange={setFilterCustomer}>
                 <SelectTrigger className="w-full sm:w-[200px] rounded-sm border-[#E5E7EB]" data-testid="filter-customer-select">
-                  <SelectValue placeholder="Alle Kunden" />
+                  <SelectValue placeholder={t('campaigns.allCustomers', 'Alle Kunden')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Alle Kunden</SelectItem>
+                  <SelectItem value="all">{t('campaigns.allCustomers', 'Alle Kunden')}</SelectItem>
                   {customers.map((customer) => (
                     <SelectItem key={customer.id} value={customer.id}>
                       {customer.name}

@@ -271,7 +271,7 @@ const ForecastPage = () => {
         <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-              Country Comparison
+              {t('forecast.countryComparison')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -323,7 +323,7 @@ const ForecastPage = () => {
       <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
         <CardHeader className="pb-2">
           <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-            Fill Rate Heatmap (Hours × Stores)
+            {t('forecast.heatmap')} ({t('forecast.hoursStores', 'Stunden × Stores')})
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -334,7 +334,7 @@ const ForecastPage = () => {
           ) : heatmap.length === 0 ? (
             <div className="h-[400px] flex items-center justify-center text-[#5E6470]">
               <BarChart3 className="w-12 h-12 opacity-50" />
-              <p className="ml-3">No data available</p>
+              <p className="ml-3">{t('forecast.noData')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">

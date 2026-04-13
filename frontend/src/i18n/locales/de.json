@@ -60,6 +60,7 @@
   },
   "campaigns": {
     "title": "Kampagnen",
+    "subtitle": "Verwalten Sie Ihre Werbekampagnen",
     "newCampaign": "Neue Kampagne",
     "campaignName": "Kampagnenname",
     "customer": "Kunde",
@@ -70,6 +71,12 @@
     "booked": "Gebucht",
     "reserved": "Reserviert",
     "archived": "Archiviert",
+    "active": "Aktiv",
+    "archive": "Archiv",
+    "campaign": "Kampagne",
+    "period": "Zeitraum",
+    "searchCampaigns": "Kampagnen suchen...",
+    "allCustomers": "Alle Kunden",
     "lineItems": "Line Items",
     "addLineItem": "Line Item hinzufügen",
     "impressions": "Impressions",
@@ -135,6 +142,7 @@
     "fillRateTrend": "Auslastungs- & Umsatztrend",
     "countryComparison": "Ländervergleich",
     "heatmap": "Auslastungs-Heatmap",
+    "hoursStores": "Stunden × Stores",
     "allCities": "Alle Städte",
     "noData": "Keine Daten verfügbar"
   },
@@ -143,7 +151,17 @@
     "totalStores": "Stores gesamt",
     "withAmcData": "Mit AMC-Daten",
     "weeklyImpressions": "Wöchentl. Impressions",
-    "brands": "Marken"
+    "brands": "Marken",
+    "storeCount": "{{count}} Stores in {{countries}} Ländern",
+    "searchPlaceholder": "Stores nach Name, Stadt oder PLZ suchen...",
+    "storeLocations": "Store-Standorte",
+    "storeList": "Store-Liste",
+    "noStores": "Keine Stores gefunden",
+    "tryImport": "Versuchen Sie, Stores über den Admin-Bereich zu importieren",
+    "deleteConfirm": "Diesen Store wirklich löschen?",
+    "deleted": "Store gelöscht",
+    "loadError": "Stores konnten nicht geladen werden",
+    "deleteError": "Store konnte nicht gelöscht werden"
   },
   "users": {
     "title": "Benutzer",
@@ -152,5 +170,15 @@
     "createdAt": "Erstellt am",
     "deleteUser": "Benutzer löschen",
     "noUsers": "Keine Benutzer gefunden"
+  },
+  "common": {
+    "actions": "Aktionen",
+    "apply": "Anwenden",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "edit": "Bearbeiten",
+    "loading": "Lädt...",
+    "loadError": "Daten konnten nicht geladen werden"
   }
 }
