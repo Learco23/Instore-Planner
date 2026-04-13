@@ -68,6 +68,17 @@ AMC JSON Structure:
 - ✅ Fixed CPM per Currency (no automatic exchange rates)
 - ✅ Quick Add Buttons: CHF, PLN, HUF, GBP
 
+### Admin Panel Refactoring (COMPLETED April 13, 2026)
+- ✅ **Inventar Import Tab**: JSON/CSV/Excel file upload for store data with AMC values
+- ✅ **CPM & Aufschläge Tab**: New surcharge fields per country:
+  - Basis Q1-Q3 (€/10s)
+  - Basis Q4 (€/10s) - Automatic Q4 surcharge
+  - Zeit-Aufschlag (€) - When not all hours/days booked
+  - Store-Aufschlag (€) - When not all stores booked
+- ✅ **Länder & Stores Tab**: Country overview with store statistics (AMC data, weekly impressions, brands)
+- ✅ Auto-creation of countries from JSON import
+- ✅ Surcharge calculation: Example Q4 + Zeit + Store = €11 + €1 + €1 = €13 CPM
+
 ### Financial Discount Cascade (NEW March 27, 2026)
 - ✅ Brutto Media (Gross Price)
 - ✅ Rabatt % (Discount)
@@ -169,8 +180,10 @@ AMC JSON Structure:
 - ✅ Exact AMC-based Impression Calculation
 - ✅ Share of Voice (SOV) Calculation
 - ✅ Discount Financials in Excel Export
+- ✅ Admin Panel Refactoring with Surcharge UI (April 13, 2026)
 
-### P1 - Not Started
+### P1 - In Progress / Next
+- [ ] **Wählbare Aufschläge (Selectable Surcharges)**: UI and backend for optional surcharges (e.g., Weather Targeting) on top of automatic surcharges
 - [ ] Salesforce API integration (waiting for credentials)
 - [ ] Currency toggle in Campaign Builder UI (switch display currency)
 
@@ -180,6 +193,10 @@ AMC JSON Structure:
 - [ ] Campaign approval workflow
 - [ ] Email notifications
 - [ ] Historical performance dashboard
+- [ ] server.py Refactoring (currently >2200 lines - should be split into separate route/service files)
+
+### Known Issues
+- Duplicate countries in database (e.g., "CHE" with code "CHE" and "Switzerland" with code "CH") - non-critical
 
 ## Test Reports
 - Latest: /app/test_reports/ (if available)
