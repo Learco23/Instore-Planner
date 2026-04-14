@@ -124,6 +124,7 @@ class StoreCreate(BaseModel):
     street_number: Optional[str] = ""
     external_id: Optional[str] = ""
     brand: Optional[str] = "MediaMarkt"  # MediaMarkt or Saturn
+    network: Optional[str] = "TV Department"  # Sub Net / Network type
     state: Optional[str] = ""  # Bundesland
     weekly_impressions: Optional[int] = 0
     contact_class: Optional[int] = 4
@@ -144,6 +145,7 @@ class StoreResponse(BaseModel):
     street_number: str
     external_id: str
     brand: str
+    network: str = "TV Department"  # Sub Net / Network type
     state: str
     weekly_impressions: int
     contact_class: int
@@ -199,6 +201,7 @@ class LineItemCreate(BaseModel):
     filter_states: List[str] = []
     filter_zips: List[str] = []
     filter_brands: List[str] = []
+    filter_networks: List[str] = []  # Sub Net / Network filter
     filter_contact_classes: List[int] = []
     # Discount structure: Brutto → Rabatt → N/-/- → AE → N/N/-
     discount_percent: float = 0.0  # First discount (e.g., 17% = 17.0)
@@ -227,6 +230,7 @@ class LineItemResponse(BaseModel):
     filter_states: List[str]
     filter_zips: List[str]
     filter_brands: List[str]
+    filter_networks: List[str] = []
     filter_contact_classes: List[int]
     playouts: int
     impressions: int  # This is AMC × Playouts (Kontakte/Reichweite)
@@ -572,6 +576,7 @@ async def get_stores(
     state: Optional[str] = None,
     zip: Optional[str] = None,
     brand: Optional[str] = None,
+    network: Optional[str] = None,
     contact_class: Optional[int] = None,
     user: dict = Depends(get_current_user)
 ):
@@ -586,6 +591,8 @@ async def get_stores(
         query["zip"] = zip
     if brand:
         query["brand"] = brand
+    if network:
+        query["network"] = network
     if contact_class:
         query["contact_class"] = contact_class
     
@@ -604,6 +611,7 @@ async def get_stores(
             "street_number": s.get("street_number", ""),
             "external_id": s.get("external_id", ""),
             "brand": s.get("brand", "MediaMarkt"),
+            "network": s.get("network", "TV Department"),
             "state": s.get("state", ""),
             "weekly_impressions": s.get("weekly_impressions", 0),
             "contact_class": s.get("contact_class", 4),
@@ -642,12 +650,15 @@ async def get_store_options(country_id: Optional[str] = None, user: dict = Depen
     states = sorted(list(set(s.get("state", "") for s in stores if s.get("state"))))
     zips = sorted(list(set(s.get("zip", "") for s in stores if s.get("zip"))))
     brands = sorted(list(set(s.get("brand", "") for s in stores if s.get("brand"))))
+    # Get unique networks, default to "TV Department" if not set
+    networks = sorted(list(set(s.get("network", "TV Department") for s in stores)))
     
     return {
         "cities": cities,
         "states": states,
         "zips": zips,
         "brands": brands,
+        "networks": networks,
         "contact_classes": [
             {"value": 1, "label": CONTACT_CLASSES[1]["label"]},
             {"value": 2, "label": CONTACT_CLASSES[2]["label"]},
@@ -1601,9 +1612,10 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
     
     # Get stores based on filters
     store_ids = line_item.selected_stores
+    filter_networks_1 = getattr(line_item, 'filter_networks', [])
     if not store_ids and (line_item.filter_countries or line_item.filter_cities or 
                           line_item.filter_states or line_item.filter_zips or 
-                          line_item.filter_brands or line_item.filter_contact_classes):
+                          line_item.filter_brands or filter_networks_1 or line_item.filter_contact_classes):
         query = {}
         if line_item.filter_countries:
             query["country_id"] = {"$in": line_item.filter_countries}
@@ -1615,6 +1627,8 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
             query["zip"] = {"$in": line_item.filter_zips}
         if line_item.filter_brands:
             query["brand"] = {"$in": line_item.filter_brands}
+        if filter_networks_1:
+            query["network"] = {"$in": filter_networks_1}
         if line_item.filter_contact_classes:
             query["contact_class"] = {"$in": line_item.filter_contact_classes}
         
@@ -1730,6 +1744,7 @@ async def get_line_items(campaign_id: Optional[str] = None, user: dict = Depends
         li.setdefault("filter_states", [])
         li.setdefault("filter_zips", [])
         li.setdefault("filter_brands", [])
+        li.setdefault("filter_networks", [])
         li.setdefault("filter_contact_classes", [])
         li.setdefault("share_of_voice", 100.0)
         # Discount structure defaults
@@ -1765,6 +1780,7 @@ async def get_line_item(line_item_id: str, user: dict = Depends(get_current_user
     line_item.setdefault("filter_states", [])
     line_item.setdefault("filter_zips", [])
     line_item.setdefault("filter_brands", [])
+    line_item.setdefault("filter_networks", [])
     line_item.setdefault("filter_contact_classes", [])
     line_item.setdefault("share_of_voice", 100.0)
     # Discount structure defaults
@@ -1797,9 +1813,10 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     
     # Get stores based on filters
     store_ids = line_item.selected_stores
+    filter_networks = getattr(line_item, 'filter_networks', [])
     if not store_ids and (line_item.filter_countries or line_item.filter_cities or 
                           line_item.filter_states or line_item.filter_zips or 
-                          line_item.filter_brands or line_item.filter_contact_classes):
+                          line_item.filter_brands or filter_networks or line_item.filter_contact_classes):
         query = {}
         if line_item.filter_countries:
             query["country_id"] = {"$in": line_item.filter_countries}
@@ -1811,6 +1828,8 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
             query["zip"] = {"$in": line_item.filter_zips}
         if line_item.filter_brands:
             query["brand"] = {"$in": line_item.filter_brands}
+        if filter_networks:
+            query["network"] = {"$in": filter_networks}
         if line_item.filter_contact_classes:
             query["contact_class"] = {"$in": line_item.filter_contact_classes}
         

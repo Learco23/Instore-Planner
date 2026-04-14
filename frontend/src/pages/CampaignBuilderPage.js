@@ -145,6 +145,7 @@ const CampaignBuilderPage = () => {
     filter_states: [],
     filter_zips: [],
     filter_brands: [],
+    filter_networks: [],  // Sub Net / Network filter
     filter_contact_classes: [],
     // Discount structure
     discount_percent: 0,
@@ -398,6 +399,9 @@ const CampaignBuilderPage = () => {
     if (lineItemForm.filter_brands.length > 0) {
       filtered = filtered.filter(s => lineItemForm.filter_brands.includes(s.brand));
     }
+    if ((lineItemForm.filter_networks || []).length > 0) {
+      filtered = filtered.filter(s => (lineItemForm.filter_networks || []).includes(s.network || 'TV Department'));
+    }
     if (lineItemForm.filter_contact_classes.length > 0) {
       filtered = filtered.filter(s => lineItemForm.filter_contact_classes.includes(s.contact_class));
     }
@@ -535,6 +539,7 @@ const CampaignBuilderPage = () => {
       filter_states: lineItem.filter_states || [],
       filter_zips: lineItem.filter_zips || [],
       filter_brands: lineItem.filter_brands || [],
+      filter_networks: lineItem.filter_networks || [],
       filter_contact_classes: lineItem.filter_contact_classes || [],
       discount_percent: lineItem.discount_percent || 0,
       ae_percent: lineItem.ae_percent || 0,
@@ -574,6 +579,7 @@ const CampaignBuilderPage = () => {
       filter_states: [],
       filter_zips: [],
       filter_brands: [],
+      filter_networks: [],
       filter_contact_classes: [],
       discount_percent: 0,
       ae_percent: 0,
@@ -1509,6 +1515,33 @@ const CampaignBuilderPage = () => {
                   </div>
                 </div>
 
+                {/* Network / Sub Net Filter */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Netz (Sub Net)</Label>
+                  <div className="flex flex-wrap gap-2 p-2 border border-[#E5E7EB] rounded-sm bg-white">
+                    {['TV Department'].map((network) => (
+                      <button
+                        key={network}
+                        onClick={() => {
+                          const current = lineItemForm.filter_networks || [];
+                          if (current.includes(network)) {
+                            setLineItemForm({ ...lineItemForm, filter_networks: current.filter(n => n !== network) });
+                          } else {
+                            setLineItemForm({ ...lineItemForm, filter_networks: [...current, network] });
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                          (lineItemForm.filter_networks || []).includes(network)
+                            ? 'bg-[#F59E0B] text-white'
+                            : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#F59E0B]'
+                        }`}
+                      >
+                        {network}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Contact Class */}
                 <div className="space-y-2">
                   <Label className="text-xs text-[#5E6470]">Kontaktklasse</Label>
@@ -1544,7 +1577,7 @@ const CampaignBuilderPage = () => {
                     ? `${lineItemForm.selected_stores.length} Stores manuell ausgewählt`
                     : `${getFilteredStores().length} Stores nach Filter`}</strong>
                 </p>
-                {(lineItemForm.filter_countries.length > 0 || lineItemForm.filter_cities.length > 0 || lineItemForm.filter_states.length > 0 || lineItemForm.filter_brands.length > 0 || lineItemForm.filter_contact_classes.length > 0) && (
+                {(lineItemForm.filter_countries.length > 0 || lineItemForm.filter_cities.length > 0 || lineItemForm.filter_states.length > 0 || lineItemForm.filter_brands.length > 0 || (lineItemForm.filter_networks || []).length > 0 || lineItemForm.filter_contact_classes.length > 0) && (
                   <Button 
                     variant="ghost" 
                     size="sm" 
@@ -1554,7 +1587,8 @@ const CampaignBuilderPage = () => {
                       filter_countries: [],
                       filter_cities: [], 
                       filter_states: [], 
-                      filter_brands: [], 
+                      filter_brands: [],
+                      filter_networks: [],
                       filter_contact_classes: [],
                       selected_stores: []
                     })}
