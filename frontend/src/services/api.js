@@ -155,6 +155,31 @@ export const updateSystemSettings = (data, token) => axios.put(`${API}/admin/sys
   headers: { Authorization: `Bearer ${token}` }
 });
 
+// Network Management (Admin)
+export const getNetworks = (token) => axios.get(`${API}/admin/networks`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const createNetwork = (data, token) => axios.post(`${API}/admin/networks`, data, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const deleteNetwork = (networkName, token) => axios.delete(`${API}/admin/networks/${encodeURIComponent(networkName)}`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const assignStoresToNetwork = (data, token) => axios.post(`${API}/admin/networks/assign`, data, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const assignStoresToNetworkCsv = (file, networkName, token) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('network_name', networkName);
+  return axios.post(`${API}/admin/networks/assign-csv`, formData, {
+    headers: { 
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'multipart/form-data'
+    }
+  });
+};
+
 // Stats
 export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
 
@@ -175,5 +200,6 @@ export default {
   exportCampaign, exportInventory,
   syncToSalesforce,
   getAdminInventory, updateInventory, clearInventory,
-  getStatsOverview
+  getStatsOverview,
+  getNetworks, createNetwork, deleteNetwork, assignStoresToNetwork, assignStoresToNetworkCsv
 };

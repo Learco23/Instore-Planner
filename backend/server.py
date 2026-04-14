@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Query, Form
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
@@ -3065,6 +3065,183 @@ async def update_system_settings(settings: SystemSettingsUpdate, admin: dict = D
     if not updated:
         return SystemSettingsResponse()
     return SystemSettingsResponse(**updated)
+
+# ============== NETWORK MANAGEMENT (Admin Protected) ==============
+
+class NetworkCreate(BaseModel):
+    name: str
+    description: str = ""
+
+class NetworkResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    store_count: int = 0
+
+class NetworkAssignRequest(BaseModel):
+    store_ids: List[str]
+    network_name: str
+
+@api_router.get("/admin/networks")
+async def get_networks(admin: dict = Depends(get_admin_user)):
+    """Get all networks with store counts"""
+    # Get unique networks from stores
+    pipeline = [
+        {"$group": {"_id": "$network", "count": {"$sum": 1}}},
+        {"$sort": {"_id": 1}}
+    ]
+    results = await db.stores.aggregate(pipeline).to_list(100)
+    
+    # Also get networks from dedicated collection
+    saved_networks = await db.networks.find({}, {"_id": 0}).to_list(100)
+    saved_network_names = {n["name"] for n in saved_networks}
+    
+    networks = []
+    for r in results:
+        network_name = r["_id"] or "Nicht zugeordnet"
+        # Find description from saved networks
+        desc = ""
+        for sn in saved_networks:
+            if sn["name"] == network_name:
+                desc = sn.get("description", "")
+                break
+        networks.append({
+            "id": network_name.replace(" ", "_").lower(),
+            "name": network_name,
+            "description": desc,
+            "store_count": r["count"]
+        })
+    
+    # Add saved networks that don't have stores yet
+    existing_names = {n["name"] for n in networks}
+    for sn in saved_networks:
+        if sn["name"] not in existing_names:
+            networks.append({
+                "id": sn.get("id", sn["name"].replace(" ", "_").lower()),
+                "name": sn["name"],
+                "description": sn.get("description", ""),
+                "store_count": 0
+            })
+    
+    return networks
+
+@api_router.post("/admin/networks")
+async def create_network(network: NetworkCreate, admin: dict = Depends(get_admin_user)):
+    """Create a new network"""
+    network_id = str(uuid.uuid4())
+    network_data = {
+        "id": network_id,
+        "name": network.name,
+        "description": network.description
+    }
+    await db.networks.insert_one(network_data)
+    return {"id": network_id, "name": network.name, "description": network.description, "store_count": 0}
+
+@api_router.delete("/admin/networks/{network_name}")
+async def delete_network(network_name: str, admin: dict = Depends(get_admin_user)):
+    """Delete a network (stores will be set to 'Nicht zugeordnet')"""
+    # Update all stores with this network to "Nicht zugeordnet"
+    await db.stores.update_many(
+        {"network": network_name},
+        {"$set": {"network": "Nicht zugeordnet"}}
+    )
+    # Delete from networks collection
+    await db.networks.delete_one({"name": network_name})
+    return {"status": "deleted", "network": network_name}
+
+@api_router.post("/admin/networks/assign")
+async def assign_stores_to_network(request: NetworkAssignRequest, admin: dict = Depends(get_admin_user)):
+    """Assign stores to a network by store IDs"""
+    result = await db.stores.update_many(
+        {"id": {"$in": request.store_ids}},
+        {"$set": {"network": request.network_name}}
+    )
+    return {
+        "status": "assigned",
+        "network": request.network_name,
+        "updated_count": result.modified_count
+    }
+
+@api_router.post("/admin/networks/assign-csv")
+async def assign_stores_to_network_csv(
+    file: UploadFile = File(...),
+    network_name: str = Form(...),
+    admin: dict = Depends(get_admin_user)
+):
+    """Assign stores to a network via CSV upload (same format as campaign CSV)"""
+    content = await file.read()
+    
+    try:
+        # Parse CSV - same logic as stores-csv-selection
+        try:
+            df = pd.read_csv(BytesIO(content))
+            first_col = df.columns[0] if len(df.columns) > 0 else ""
+            if str(first_col).startswith(('MMS', 'SP-', 'mms')) or str(first_col).replace('-','').replace('_','').isalnum():
+                df = pd.read_csv(BytesIO(content), header=None, names=['store_id'])
+        except:
+            df = pd.read_csv(BytesIO(content), header=None, names=['store_id'])
+        
+        # Get all values from first column
+        raw_ids = df.iloc[:, 0].dropna().astype(str).tolist()
+        
+        store_ids = []
+        if raw_ids:
+            # Clean up IDs - remove MMS- prefix if present
+            cleaned_ids = []
+            for raw_id in raw_ids:
+                raw_id = str(raw_id).strip()
+                if raw_id.upper().startswith('MMS-'):
+                    cleaned_id = raw_id[4:]
+                else:
+                    cleaned_id = raw_id
+                cleaned_ids.append(cleaned_id)
+            
+            # Try direct match with cleaned IDs
+            stores = await db.stores.find({"external_id": {"$in": cleaned_ids}}, {"_id": 0, "id": 1}).to_list(10000)
+            store_ids = [s["id"] for s in stores]
+            
+            # If no direct matches, try regex matching
+            if not store_ids:
+                converted_patterns = []
+                for raw_id in raw_ids:
+                    numeric_part = ''.join(filter(str.isdigit, str(raw_id)))
+                    if numeric_part and len(numeric_part) >= 4:
+                        numeric_part = numeric_part[:6].zfill(6)
+                        converted_patterns.append(numeric_part)
+                
+                if converted_patterns:
+                    regex_patterns = [{"external_id": {"$regex": f".*{num}.*"}} for num in set(converted_patterns)]
+                    stores = await db.stores.find({"$or": regex_patterns}, {"_id": 0, "id": 1}).to_list(10000)
+                    store_ids = [s["id"] for s in stores]
+        
+        if not store_ids:
+            return {"status": "error", "message": "Keine Stores gefunden", "count": 0}
+        
+        # Update stores with network
+        result = await db.stores.update_many(
+            {"id": {"$in": store_ids}},
+            {"$set": {"network": network_name}}
+        )
+        
+        # Ensure network exists in networks collection
+        existing = await db.networks.find_one({"name": network_name})
+        if not existing:
+            await db.networks.insert_one({
+                "id": str(uuid.uuid4()),
+                "name": network_name,
+                "description": ""
+            })
+        
+        return {
+            "status": "assigned",
+            "network": network_name,
+            "csv_rows": len(raw_ids),
+            "stores_found": len(store_ids),
+            "updated_count": result.modified_count
+        }
+    except Exception as e:
+        logger.error(f"Network CSV assignment error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"CSV Fehler: {str(e)}")
 
 # Include router
 app.include_router(api_router)

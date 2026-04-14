@@ -24,7 +24,11 @@ import {
   getAdminUsers,
   deleteAdminUser,
   getSystemSettings,
-  updateSystemSettings
+  updateSystemSettings,
+  getNetworks,
+  createNetwork,
+  deleteNetwork,
+  assignStoresToNetworkCsv
 } from '../services/api';
 import { toast } from 'sonner';
 import { 
@@ -43,7 +47,9 @@ import {
   Zap,
   Edit2,
   Users,
-  Mail
+  Mail,
+  Network,
+  FileUp
 } from 'lucide-react';
 
 const AdminPage = () => {
@@ -81,6 +87,15 @@ const AdminPage = () => {
     base_cpm_10s: 10.0
   });
 
+  // Network management state
+  const [networks, setNetworks] = useState([]);
+  const [showNetworkForm, setShowNetworkForm] = useState(false);
+  const [networkForm, setNetworkForm] = useState({ name: '', description: '' });
+  const [selectedNetworkForAssign, setSelectedNetworkForAssign] = useState('');
+  const [networkCsvFile, setNetworkCsvFile] = useState(null);
+  const [networkAssigning, setNetworkAssigning] = useState(false);
+  const networkFileInputRef = useRef(null);
+
   useEffect(() => {
     loadData();
   }, []);
@@ -111,6 +126,10 @@ const AdminPage = () => {
           // Load system settings
           const settingsRes = await getSystemSettings(adminToken);
           setSystemSettings(settingsRes.data);
+          
+          // Load networks
+          const networksRes = await getNetworks(adminToken);
+          setNetworks(networksRes.data);
         }
       } catch (e) {
         // Users will be empty if not admin
@@ -133,6 +152,58 @@ const AdminPage = () => {
       toast.success('Benutzer gelöscht');
     } catch (error) {
       toast.error('Fehler beim Löschen');
+    }
+  };
+
+  // Network handlers
+  const handleCreateNetwork = async () => {
+    if (!networkForm.name.trim()) {
+      toast.error('Netzname erforderlich');
+      return;
+    }
+    try {
+      const adminToken = localStorage.getItem('mms_admin_token');
+      const response = await createNetwork(networkForm, adminToken);
+      setNetworks(prev => [...prev, response.data]);
+      setNetworkForm({ name: '', description: '' });
+      setShowNetworkForm(false);
+      toast.success('Netz erstellt');
+    } catch (error) {
+      toast.error('Fehler beim Erstellen');
+    }
+  };
+
+  const handleDeleteNetwork = async (networkName) => {
+    if (!window.confirm(`Netz "${networkName}" wirklich löschen? Stores werden auf "Nicht zugeordnet" gesetzt.`)) return;
+    try {
+      const adminToken = localStorage.getItem('mms_admin_token');
+      await deleteNetwork(networkName, adminToken);
+      setNetworks(prev => prev.filter(n => n.name !== networkName));
+      toast.success('Netz gelöscht');
+      loadData(); // Reload to update store counts
+    } catch (error) {
+      toast.error('Fehler beim Löschen');
+    }
+  };
+
+  const handleNetworkCsvUpload = async () => {
+    if (!networkCsvFile || !selectedNetworkForAssign) {
+      toast.error('Bitte CSV und Netz auswählen');
+      return;
+    }
+    try {
+      setNetworkAssigning(true);
+      const adminToken = localStorage.getItem('mms_admin_token');
+      const response = await assignStoresToNetworkCsv(networkCsvFile, selectedNetworkForAssign, adminToken);
+      toast.success(`${response.data.updated_count} Stores dem Netz "${selectedNetworkForAssign}" zugeordnet`);
+      setNetworkCsvFile(null);
+      setSelectedNetworkForAssign('');
+      if (networkFileInputRef.current) networkFileInputRef.current.value = '';
+      loadData(); // Reload to update counts
+    } catch (error) {
+      toast.error('Fehler bei der Zuordnung: ' + (error.response?.data?.detail || error.message));
+    } finally {
+      setNetworkAssigning(false);
     }
   };
 
@@ -447,6 +518,13 @@ const AdminPage = () => {
           >
             <Zap className="w-4 h-4 mr-2" />
             {t('admin.selectableSurcharges')}
+          </TabsTrigger>
+          <TabsTrigger 
+            value="networks" 
+            className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
+          >
+            <Network className="w-4 h-4 mr-2" />
+            Netze
           </TabsTrigger>
           <TabsTrigger 
             value="currencies" 
@@ -934,6 +1012,157 @@ const AdminPage = () => {
                   <li>• <strong>Prozentual (%):</strong> Wird auf den aktuellen CPM berechnet (z.B. €10 + 15% = €11.50)</li>
                   <li>• Mehrere Aufschläge können kombiniert werden</li>
                 </ul>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Networks Tab */}
+        <TabsContent value="networks">
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardHeader className="pb-4">
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
+                    <Network className="w-5 h-5" />
+                    Netz-Verwaltung
+                  </CardTitle>
+                  <p className="text-sm text-[#5E6470] mt-1">
+                    Verwalten Sie Netze (Sub Nets) und ordnen Sie Stores per CSV zu
+                  </p>
+                </div>
+                <Button 
+                  onClick={() => setShowNetworkForm(true)}
+                  className="bg-[#DF0000] hover:bg-[#B30000] text-white rounded-sm"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Neues Netz
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* New Network Form */}
+              {showNetworkForm && (
+                <div className="p-4 border border-[#E5E7EB] rounded-sm bg-[#F9FAFB] space-y-4">
+                  <h4 className="font-medium">Neues Netz erstellen</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label>Netzname *</Label>
+                      <Input
+                        value={networkForm.name}
+                        onChange={(e) => setNetworkForm({ ...networkForm, name: e.target.value })}
+                        placeholder="z.B. TV Department"
+                        className="mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label>Beschreibung</Label>
+                      <Input
+                        value={networkForm.description}
+                        onChange={(e) => setNetworkForm({ ...networkForm, description: e.target.value })}
+                        placeholder="Optional"
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button onClick={handleCreateNetwork} className="bg-[#DF0000] hover:bg-[#B30000] text-white rounded-sm">
+                      <Save className="w-4 h-4 mr-2" />
+                      Erstellen
+                    </Button>
+                    <Button variant="outline" onClick={() => setShowNetworkForm(false)} className="rounded-sm">
+                      Abbrechen
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* CSV Upload for Network Assignment */}
+              <div className="p-4 border border-[#E5E7EB] rounded-sm bg-white">
+                <h4 className="font-medium mb-3 flex items-center gap-2">
+                  <FileUp className="w-4 h-4" />
+                  Stores per CSV zuordnen
+                </h4>
+                <p className="text-sm text-[#5E6470] mb-4">
+                  Laden Sie eine CSV-Datei mit Store-IDs hoch (MMS-Format wie z.B. MMS-SP-004828-G20) 
+                  und ordnen Sie diese einem Netz zu.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                  <div>
+                    <Label>CSV-Datei</Label>
+                    <Input
+                      type="file"
+                      accept=".csv"
+                      ref={networkFileInputRef}
+                      onChange={(e) => setNetworkCsvFile(e.target.files[0])}
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label>Ziel-Netz</Label>
+                    <Select value={selectedNetworkForAssign} onValueChange={setSelectedNetworkForAssign}>
+                      <SelectTrigger className="mt-1">
+                        <SelectValue placeholder="Netz auswählen" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {networks.map((network) => (
+                          <SelectItem key={network.name} value={network.name}>
+                            {network.name} ({network.store_count} Stores)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button 
+                    onClick={handleNetworkCsvUpload}
+                    disabled={!networkCsvFile || !selectedNetworkForAssign || networkAssigning}
+                    className="bg-[#10B981] hover:bg-[#059669] text-white rounded-sm"
+                  >
+                    {networkAssigning ? (
+                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Zuordnen...</>
+                    ) : (
+                      <><Upload className="w-4 h-4 mr-2" /> Zuordnen</>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Network List */}
+              <div>
+                <h4 className="font-medium mb-3">Vorhandene Netze</h4>
+                {networks.length === 0 ? (
+                  <p className="text-sm text-[#5E6470]">Keine Netze vorhanden. Erstellen Sie ein neues Netz oder importieren Sie Stores.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {networks.map((network) => (
+                      <div 
+                        key={network.name} 
+                        className="flex items-center justify-between p-3 border border-[#E5E7EB] rounded-sm bg-white hover:bg-[#F9FAFB]"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-[#F59E0B]/10 rounded-sm flex items-center justify-center">
+                            <Network className="w-5 h-5 text-[#F59E0B]" />
+                          </div>
+                          <div>
+                            <p className="font-medium">{network.name}</p>
+                            <p className="text-sm text-[#5E6470]">
+                              {network.store_count} Stores
+                              {network.description && ` • ${network.description}`}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-[#EF4444] hover:bg-[#EF4444]/10"
+                          onClick={() => handleDeleteNetwork(network.name)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
