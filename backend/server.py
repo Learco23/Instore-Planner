@@ -2102,11 +2102,39 @@ async def import_stores_from_csv(file: UploadFile = File(...), user: dict = Depe
         store_ids = []
         
         # Try different column names
-        if 'store_id' in df.columns or 'external_id' in df.columns:
-            col = 'store_id' if 'store_id' in df.columns else 'external_id'
-            external_ids = df[col].dropna().tolist()
-            stores = await db.stores.find({"external_id": {"$in": [str(x) for x in external_ids]}}, {"_id": 0, "id": 1}).to_list(10000)
+        if 'store_id' in df.columns or 'external_id' in df.columns or 'mms_id' in df.columns:
+            # Determine which column to use
+            if 'mms_id' in df.columns:
+                col = 'mms_id'
+            elif 'store_id' in df.columns:
+                col = 'store_id'
+            else:
+                col = 'external_id'
+            
+            raw_ids = df[col].dropna().astype(str).tolist()
+            
+            # Try direct match first
+            stores = await db.stores.find({"external_id": {"$in": raw_ids}}, {"_id": 0, "id": 1, "external_id": 1}).to_list(10000)
             store_ids = [s["id"] for s in stores]
+            
+            # If no direct matches, try MMS format conversion (MMS001785 → SP-001785-*)
+            if not store_ids:
+                # Extract numeric part from MMS IDs (e.g., MMS001785 → 001785)
+                converted_patterns = []
+                for raw_id in raw_ids:
+                    # Remove MMS prefix and any non-numeric chars
+                    numeric_part = ''.join(filter(str.isdigit, str(raw_id)))
+                    if numeric_part:
+                        # Pad to 6 digits if needed
+                        numeric_part = numeric_part.zfill(6)
+                        converted_patterns.append(numeric_part)
+                
+                if converted_patterns:
+                    # Search for stores where external_id contains the numeric part
+                    regex_patterns = [{"external_id": {"$regex": f".*{num}.*"}} for num in converted_patterns]
+                    stores = await db.stores.find({"$or": regex_patterns}, {"_id": 0, "id": 1}).to_list(10000)
+                    store_ids = [s["id"] for s in stores]
+        
         elif 'zip' in df.columns:
             zips = df['zip'].dropna().astype(str).tolist()
             stores = await db.stores.find({"zip": {"$in": zips}}, {"_id": 0, "id": 1}).to_list(10000)
