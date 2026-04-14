@@ -9,6 +9,14 @@
   - Download-Button exportiert ausgewählte Stores als XLSX
   - Exportierte Felder: Name, Straße, Hausnummer, PLZ, Stadt, Land, External ID, Lat/Lng
   - Client-seitige Export-Logik mit xlsx-Bibliothek (bereits installiert)
+  - **NEU:** "Gefilterte exportieren" Button - exportiert alle aktuell gefilterten Stores mit einem Klick
+- ✅ Implemented **Network Filter** on StoresPage
+  - Dropdown "Alle Netze" im Filter-Bereich
+  - Filtert Stores nach zugewiesenem Netzwerk
+- ✅ Implemented **Network Filter** on Line Item Level (Campaign Builder)
+  - "Netz" Filter zwischen Marke und Kontaktklasse
+  - Dynamische Netzwerk-Liste basierend auf verfügbaren Stores
+  - Mehrfachauswahl möglich (wie bei Marke)
 
 ## Session Summary (April 14, 2026) - Part 2
 - Completed i18n translations for ALL 8 languages (DE, EN, ES, TR, NL, IT, HU, PL)

@@ -5,7 +5,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
-import { getStores, getCountries, deleteStore } from '../services/api';
+import { getStores, getCountries, deleteStore, getNetworks } from '../services/api';
 import { toast } from 'sonner';
 import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
@@ -15,9 +15,11 @@ const StoresPage = () => {
   const { t } = useTranslation();
   const [stores, setStores] = useState([]);
   const [countries, setCountries] = useState([]);
+  const [networks, setNetworks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCountry, setFilterCountry] = useState('all');
+  const [filterNetwork, setFilterNetwork] = useState('all');
   const [filterCity, setFilterCity] = useState('');
   const [selectedStores, setSelectedStores] = useState(new Set());
 
@@ -27,12 +29,25 @@ const StoresPage = () => {
 
   useEffect(() => {
     fetchStores();
-  }, [filterCountry]);
+  }, [filterCountry, filterNetwork]);
 
   const fetchData = async () => {
     try {
       const countriesRes = await getCountries();
       setCountries(countriesRes.data);
+      
+      // Fetch networks (needs admin token from localStorage)
+      const token = localStorage.getItem('adminToken');
+      if (token) {
+        try {
+          const networksRes = await getNetworks(token);
+          setNetworks(networksRes.data || []);
+        } catch (e) {
+          // Networks API might fail without admin token, use fallback from stores
+          console.log('Networks loaded from stores instead');
+        }
+      }
+      
       await fetchStores();
     } catch (error) {
       toast.error(t('common.loadError', 'Daten konnten nicht geladen werden'));
@@ -75,8 +90,12 @@ const StoresPage = () => {
     const matchesSearch = store.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          store.city.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          store.zip.includes(searchTerm);
-    return matchesSearch;
+    const matchesNetwork = filterNetwork === 'all' || store.network === filterNetwork;
+    return matchesSearch && matchesNetwork;
   });
+
+  // Get unique networks from loaded stores for filter dropdown
+  const uniqueNetworks = [...new Set(stores.map(s => s.network).filter(Boolean))].sort();
 
   // Get unique cities for filter
   const cities = [...new Set(stores.map(s => s.city))].sort();
@@ -116,6 +135,25 @@ const StoresPage = () => {
       return;
     }
 
+    exportStoresToXLSX(storesToExport, 'MMS_Inventar_Auswahl');
+  };
+
+  // Export filtered stores (all currently visible)
+  const handleExportFiltered = () => {
+    if (filteredStores.length === 0) {
+      toast.error(t('stores.noStores', 'Keine Stores zum Exportieren'));
+      return;
+    }
+
+    const countryName = filterCountry !== 'all' 
+      ? countries.find(c => c.id === filterCountry)?.name || 'Filter'
+      : 'Alle';
+    
+    exportStoresToXLSX(filteredStores, `MMS_Inventar_${countryName.replace(/\s+/g, '_')}`);
+  };
+
+  // Shared export logic
+  const exportStoresToXLSX = (storesToExport, filenamePrefix) => {
     // Prepare data for export with visible fields
     const exportData = storesToExport.map(store => ({
       'Name': store.name,
@@ -150,7 +188,7 @@ const StoresPage = () => {
 
     // Generate filename with date
     const date = new Date().toISOString().split('T')[0];
-    const filename = `MMS_Inventar_${date}.xlsx`;
+    const filename = `${filenamePrefix}_${date}.xlsx`;
 
     // Download file
     XLSX.writeFile(wb, filename);
@@ -169,16 +207,29 @@ const StoresPage = () => {
             {t('stores.storeCount', '{{count}} Stores in {{countries}} Ländern', { count: stores.length, countries: countries.length })}
           </p>
         </div>
-        {/* Download Button */}
-        <Button
-          onClick={handleExportXLSX}
-          disabled={selectedStores.size === 0}
-          className="bg-[#DF0000] hover:bg-[#C00000] text-white rounded-sm"
-          data-testid="download-inventory-btn"
-        >
-          <Download className="w-4 h-4 mr-2" />
-          {t('stores.downloadSelected', 'Download')} ({selectedStores.size})
-        </Button>
+        {/* Download Buttons */}
+        <div className="flex gap-2">
+          {/* Export Filtered */}
+          <Button
+            onClick={handleExportFiltered}
+            variant="outline"
+            className="rounded-sm border-[#E5E7EB] text-[#5E6470] hover:text-[#0A0A0A]"
+            data-testid="download-filtered-btn"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            {t('stores.downloadFiltered', 'Gefilterte')} ({filteredStores.length})
+          </Button>
+          {/* Export Selected */}
+          <Button
+            onClick={handleExportXLSX}
+            disabled={selectedStores.size === 0}
+            className="bg-[#DF0000] hover:bg-[#C00000] text-white rounded-sm"
+            data-testid="download-inventory-btn"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            {t('stores.downloadSelected', 'Auswahl')} ({selectedStores.size})
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -204,6 +255,19 @@ const StoresPage = () => {
                 {countries.map((country) => (
                   <SelectItem key={country.id} value={country.id}>
                     {country.name} ({country.code})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filterNetwork} onValueChange={setFilterNetwork}>
+              <SelectTrigger className="w-full sm:w-[200px] rounded-sm border-[#E5E7EB]" data-testid="filter-network-select">
+                <SelectValue placeholder={t('stores.allNetworks', 'Alle Netze')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('stores.allNetworks', 'Alle Netze')}</SelectItem>
+                {uniqueNetworks.map((network) => (
+                  <SelectItem key={network} value={network}>
+                    {network}
                   </SelectItem>
                 ))}
               </SelectContent>

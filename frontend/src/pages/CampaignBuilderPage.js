@@ -276,8 +276,9 @@ const CampaignBuilderPage = () => {
     const cities = [...new Set(filteredStores.map(s => s.city).filter(Boolean))].sort();
     const states = [...new Set(filteredStores.map(s => s.state).filter(Boolean))].sort();
     const brands = [...new Set(filteredStores.map(s => s.brand).filter(Boolean))].sort();
+    const networks = [...new Set(filteredStores.map(s => s.network || 'TV Department').filter(Boolean))].sort();
     
-    setAllStoreOptions({ cities, states, brands });
+    setAllStoreOptions({ cities, states, brands, networks });
   };
 
   // Get CPM for a specific country (returns Q1-Q3 base CPM by default)
@@ -1510,6 +1511,33 @@ const CampaignBuilderPage = () => {
                         }`}
                       >
                         {brand}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Networks / Netze */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Netz</Label>
+                  <div className="flex flex-wrap gap-2 p-2 border border-[#E5E7EB] rounded-sm bg-white max-h-24 overflow-y-auto">
+                    {(allStoreOptions.networks || ['TV Department']).map((network) => (
+                      <button
+                        key={network}
+                        onClick={() => {
+                          const current = lineItemForm.filter_networks || [];
+                          if (current.includes(network)) {
+                            setLineItemForm({ ...lineItemForm, filter_networks: current.filter(n => n !== network) });
+                          } else {
+                            setLineItemForm({ ...lineItemForm, filter_networks: [...current, network] });
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                          (lineItemForm.filter_networks || []).includes(network)
+                            ? 'bg-[#F59E0B] text-white'
+                            : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#F59E0B]'
+                        }`}
+                      >
+                        {network}
                       </button>
                     ))}
                   </div>
