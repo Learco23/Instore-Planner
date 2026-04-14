@@ -145,6 +145,14 @@ export const deleteAdminUser = (userId, token) => axios.delete(`${API}/admin/use
   headers: { Authorization: `Bearer ${token}` }
 });
 
+// System Settings (Admin)
+export const getSystemSettings = (token) => axios.get(`${API}/admin/system-settings`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+export const updateSystemSettings = (data, token) => axios.put(`${API}/admin/system-settings`, data, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+
 // Stats
 export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
 

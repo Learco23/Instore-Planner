@@ -1,11 +1,15 @@
 # MMS Store Activator - PRD
 
-## Last Updated: April 13, 2026
+## Last Updated: April 14, 2026
 
-## Session Summary
+## Session Summary (April 14, 2026)
+- Added 3% impression reduction feature (configurable in Admin → Einstellungen)
+- Changed default time selection to ALL days (Mo-So) and ALL hours (08:00-21:00) in Campaign Builder
+- Fixed CampaignsPage.js syntax error from previous session
+
+## Previous Session Summary (April 13, 2026)
 - Fixed CampaignsPage.js syntax error (duplicate JSX block removed)
 - i18n translations integrated in all main pages (Dashboard, Forecast, Campaigns, Stores)
-- App verified working via screenshot test
 
 ## Original Problem Statement
 Build a DOOH In-Store Advertising Planning Tool for MediaMarktSaturn with:

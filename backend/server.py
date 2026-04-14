@@ -310,6 +310,13 @@ class LoopSettingsResponse(BaseModel):
     loop_length_seconds: int
     ad_share_percentage: float
 
+# System settings for global configuration
+class SystemSettingsUpdate(BaseModel):
+    impression_reduction_percent: Optional[float] = None  # e.g., 3.0 for 3% reduction
+
+class SystemSettingsResponse(BaseModel):
+    impression_reduction_percent: float = 3.0  # Default 3%
+
 class PricingPreviewRequest(BaseModel):
     country_id: Optional[str] = None  # May be None - countries can be in filter_countries
     start_date: str
@@ -1418,6 +1425,16 @@ async def calculate_line_item_pricing(
     
     # Ensure impressions are at least equal to playouts
     total_impressions = max(int(total_impressions), total_playouts)
+    
+    # Apply impression reduction from system settings (default 3%)
+    system_settings = await db.system_settings.find_one({"id": "global"}, {"_id": 0})
+    impression_reduction_percent = 3.0  # Default
+    if system_settings and "impression_reduction_percent" in system_settings:
+        impression_reduction_percent = system_settings["impression_reduction_percent"]
+    
+    # Apply reduction: e.g., 3% reduction means multiply by 0.97
+    reduction_factor = 1.0 - (impression_reduction_percent / 100.0)
+    total_impressions = int(total_impressions * reduction_factor)
     
     # Gross price based on IMPRESSIONS (not playouts)
     gross_price = round((total_impressions / 1000) * cpm, 2)
@@ -2803,6 +2820,35 @@ async def delete_user(user_id: str, admin: dict = Depends(get_admin_user)):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
     return {"status": "deleted", "user_id": user_id}
+
+# System Settings Endpoints
+@api_router.get("/admin/system-settings", response_model=SystemSettingsResponse)
+async def get_system_settings(admin: dict = Depends(get_admin_user)):
+    """Get global system settings (requires admin login)"""
+    settings = await db.system_settings.find_one({"id": "global"}, {"_id": 0})
+    if not settings:
+        # Return defaults if no settings exist
+        return SystemSettingsResponse()
+    return SystemSettingsResponse(**settings)
+
+@api_router.put("/admin/system-settings", response_model=SystemSettingsResponse)
+async def update_system_settings(settings: SystemSettingsUpdate, admin: dict = Depends(get_admin_user)):
+    """Update global system settings (requires admin login)"""
+    update_data = {}
+    if settings.impression_reduction_percent is not None:
+        update_data["impression_reduction_percent"] = settings.impression_reduction_percent
+    
+    if update_data:
+        await db.system_settings.update_one(
+            {"id": "global"},
+            {"$set": update_data},
+            upsert=True
+        )
+    
+    updated = await db.system_settings.find_one({"id": "global"}, {"_id": 0})
+    if not updated:
+        return SystemSettingsResponse()
+    return SystemSettingsResponse(**updated)
 
 # Include router
 app.include_router(api_router)

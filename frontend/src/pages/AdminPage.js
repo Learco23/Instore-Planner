@@ -22,7 +22,9 @@ import {
   createCurrencySettings,
   deleteCurrencySettings,
   getAdminUsers,
-  deleteAdminUser
+  deleteAdminUser,
+  getSystemSettings,
+  updateSystemSettings
 } from '../services/api';
 import { toast } from 'sonner';
 import { 
@@ -52,6 +54,7 @@ const AdminPage = () => {
   const [surcharges, setSurcharges] = useState([]);
   const [currencies, setCurrencies] = useState([]);
   const [users, setUsers] = useState([]);
+  const [systemSettings, setSystemSettings] = useState({ impression_reduction_percent: 3.0 });
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
@@ -104,6 +107,10 @@ const AdminPage = () => {
         if (adminToken) {
           const usersRes = await getAdminUsers(adminToken);
           setUsers(usersRes.data);
+          
+          // Load system settings
+          const settingsRes = await getSystemSettings(adminToken);
+          setSystemSettings(settingsRes.data);
         }
       } catch (e) {
         // Users will be empty if not admin
@@ -454,6 +461,13 @@ const AdminPage = () => {
           >
             <Users className="w-4 h-4 mr-2" />
             Benutzer
+          </TabsTrigger>
+          <TabsTrigger 
+            value="settings" 
+            className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
+          >
+            <Settings className="w-4 h-4 mr-2" />
+            Einstellungen
           </TabsTrigger>
         </TabsList>
 
@@ -1173,6 +1187,76 @@ const AdminPage = () => {
                   </table>
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* System Settings Tab */}
+        <TabsContent value="settings">
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
+                <Settings className="w-5 h-5" />
+                Systemeinstellungen
+              </CardTitle>
+              <p className="text-sm text-[#5E6470]">
+                Globale Einstellungen für das DOOH Planungstool
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {/* Impression Reduction Setting */}
+                <div className="p-4 border border-[#E5E7EB] rounded-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-semibold text-[#0A0A0A]">Kontaktreduktion</h3>
+                      <p className="text-sm text-[#5E6470] mt-1">
+                        Prozentuale Reduktion der berechneten Kontakte (Impressions). 
+                        Diese Anpassung wird automatisch auf alle Berechnungen angewendet.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        value={systemSettings.impression_reduction_percent}
+                        onChange={(e) => setSystemSettings({
+                          ...systemSettings,
+                          impression_reduction_percent: parseFloat(e.target.value) || 0
+                        })}
+                        className="w-24 border-[#E5E7EB] rounded-sm"
+                        data-testid="impression-reduction-input"
+                      />
+                      <span className="text-[#5E6470]">%</span>
+                    </div>
+                    <Button
+                      onClick={async () => {
+                        try {
+                          const adminToken = localStorage.getItem('mms_admin_token');
+                          await updateSystemSettings({
+                            impression_reduction_percent: systemSettings.impression_reduction_percent
+                          }, adminToken);
+                          toast.success('Einstellung gespeichert');
+                        } catch (error) {
+                          toast.error('Fehler beim Speichern');
+                        }
+                      }}
+                      className="bg-[#DF0000] hover:bg-[#B30000] text-white rounded-sm"
+                      data-testid="save-impression-reduction"
+                    >
+                      <Save className="w-4 h-4 mr-2" />
+                      Speichern
+                    </Button>
+                  </div>
+                  <p className="text-xs text-[#5E6470] mt-2">
+                    Aktuell: Bei {systemSettings.impression_reduction_percent}% Reduktion werden die Kontakte mit dem Faktor {(1 - systemSettings.impression_reduction_percent / 100).toFixed(3)} multipliziert.
+                  </p>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
