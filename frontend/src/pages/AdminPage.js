@@ -811,8 +811,9 @@ const AdminPage = () => {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="fixed">Fest (€ pro CPM)</SelectItem>
-                          <SelectItem value="percentage">Prozentual (%)</SelectItem>
+                          <SelectItem value="fixed">CPM-Aufschlag (€ pro 1000 Imp.)</SelectItem>
+                          <SelectItem value="percentage">Prozentual (% auf CPM)</SelectItem>
+                          <SelectItem value="flat">Fester Betrag (€ auf Gesamtpreis)</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -890,7 +891,11 @@ const AdminPage = () => {
                                 : `+€${surcharge.value.toFixed(2)}`}
                             </span>
                             <span className="text-[#5E6470]">
-                              {surcharge.type === 'percentage' ? 'auf CPM' : 'pro CPM'}
+                              {surcharge.type === 'percentage' 
+                                ? 'auf CPM' 
+                                : surcharge.type === 'flat' 
+                                  ? 'auf Gesamtpreis' 
+                                  : 'pro 1000 Imp. (CPM)'}
                             </span>
                           </div>
                         </div>

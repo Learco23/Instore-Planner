@@ -292,7 +292,7 @@ class SurchargeCreate(BaseModel):
     country_id: Optional[str] = None  # None = applies to all countries
     name: str
     description: str = ""  # Description shown to user
-    type: str  # "fixed" (€) or "percentage" (%)
+    type: str  # "fixed" (€ auf CPM), "percentage" (%), or "flat" (fester Betrag auf Gesamtpreis)
     value: float
     condition_type: str = "optional"  # "optional" for selectable surcharges
     active: bool = True
@@ -303,7 +303,7 @@ class SurchargeResponse(BaseModel):
     country_id: Optional[str] = None
     name: str
     description: str = ""
-    type: str
+    type: str  # "fixed", "percentage", or "flat"
     value: float
     condition_type: str
     active: bool
@@ -1360,6 +1360,7 @@ async def calculate_line_item_pricing(
     # SELECTABLE/OPTIONAL SURCHARGES
     # Apply surcharges selected by the user (e.g., Weather Targeting, Prime Time Boost)
     selected_surcharge_ids = selected_surcharges if selected_surcharges else []
+    flat_surcharges = []  # Flat surcharges are added to gross price, not CPM
     
     if selected_surcharge_ids:
         # Fetch selected surcharges from database
@@ -1374,13 +1375,15 @@ async def calculate_line_item_pricing(
             surcharge_name = surcharge.get("name", "Aufschlag")
             
             if surcharge_type == "fixed":
+                # Fixed: adds to CPM
                 cpm += surcharge_value
                 applied_surcharges.append({
                     "type": "optional",
                     "id": surcharge.get("id"),
                     "name": surcharge_name,
                     "value": surcharge_value,
-                    "reason": f"Wählbarer Aufschlag: {surcharge_name}"
+                    "surcharge_type": "fixed",
+                    "reason": f"Wählbarer Aufschlag: {surcharge_name} (+€{surcharge_value} CPM)"
                 })
             elif surcharge_type == "percentage":
                 # Percentage surcharge is applied on top of current CPM
@@ -1392,7 +1395,18 @@ async def calculate_line_item_pricing(
                     "name": surcharge_name,
                     "value": percentage_value,
                     "percentage": surcharge_value,
+                    "surcharge_type": "percentage",
                     "reason": f"Wählbarer Aufschlag: {surcharge_name} (+{surcharge_value}%)"
+                })
+            elif surcharge_type == "flat":
+                # Flat: fixed amount added to gross price (not CPM)
+                flat_surcharges.append({
+                    "type": "optional",
+                    "id": surcharge.get("id"),
+                    "name": surcharge_name,
+                    "value": surcharge_value,
+                    "surcharge_type": "flat",
+                    "reason": f"Fester Aufschlag: {surcharge_name} (+€{surcharge_value})"
                 })
     
     # Calculate duration
@@ -1509,6 +1523,14 @@ async def calculate_line_item_pricing(
     
     # Gross price based on IMPRESSIONS (not playouts)
     gross_price = round((total_impressions / 1000) * cpm, 2)
+    
+    # Add flat surcharges to gross price (these are fixed amounts, not CPM-based)
+    flat_surcharge_total = 0
+    for fs in flat_surcharges:
+        flat_surcharge_total += fs["value"]
+        applied_surcharges.append(fs)
+    if flat_surcharge_total > 0:
+        gross_price = round(gross_price + flat_surcharge_total, 2)
     
     # Calculate SHARE OF VOICE based on real inventory data
     # SOV = (requested slots / available slots) × 100
