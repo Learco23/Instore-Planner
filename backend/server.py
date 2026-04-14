@@ -2037,9 +2037,20 @@ async def import_stores(file: UploadFile = File(...), user: dict = Depends(get_c
             store_name = location.get('name', player.get('name', ''))
             brand = "Saturn" if "Saturn" in store_name else "MediaMarkt"
             
-            # Network identification (e.g., "InstoreAds TV Department")
-            # This can be extended based on player data
-            network = player.get('network', 'InstoreAds TV Department')
+            # Network identification - check various field names
+            # Priority: Sub_Net > sub_net > network > Net > default
+            network = (
+                player.get('Sub_Net') or 
+                player.get('sub_net') or 
+                player.get('SubNet') or
+                player.get('network') or 
+                player.get('Net') or 
+                player.get('net') or
+                location.get('Sub_Net') or
+                location.get('sub_net') or
+                location.get('network') or
+                'TV Department'  # Default fallback
+            )
             
             # Get weekly impressions from contacts
             contacts = player.get('contacts', {})
