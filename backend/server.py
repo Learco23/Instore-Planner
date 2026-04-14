@@ -40,6 +40,31 @@ security = HTTPBearer()
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+# =============================================================================
+# TABLE OF CONTENTS (Line Numbers approximate)
+# =============================================================================
+# Line ~60:   MODELS (Pydantic schemas)
+# Line ~350:  AUTH HELPERS (password hashing, JWT tokens)
+# Line ~370:  AUTH ROUTES (/auth/*)
+# Line ~490:  COUNTRIES ROUTES (/countries/*)
+# Line ~540:  STORES ROUTES (/stores/*)
+# Line ~660:  CPM SETTINGS ROUTES (/cpm-settings/*)
+# Line ~740:  CURRENCY ROUTES (/currency-settings/*)
+# Line ~820:  SURCHARGES ROUTES (/surcharges/*)
+# Line ~900:  CAMPAIGNS ROUTES (/campaigns/*)
+# Line ~990:  BUSINESS LOGIC - get_blocked_inventory()
+# Line ~1090: BUSINESS LOGIC - calculate_line_item_pricing()
+# Line ~1500: LINE ITEMS ROUTES (/line-items/*)
+# Line ~1830: PRICING ROUTES (/pricing/*)
+# Line ~1840: IMPORT ROUTES (/import/*)
+# Line ~2000: EXPORT ROUTES (/export/*, /inventory/*)
+# Line ~2100: SALESFORCE ROUTES (/salesforce/*)
+# Line ~2340: FORECAST ROUTES (/forecast/*)
+# Line ~2610: STATS ROUTES (/stats/*)
+# Line ~2700: ADMIN ROUTES (/admin/*)
+# Line ~2850: APP MIDDLEWARE & STARTUP
+# =============================================================================
+
 # ============== CONTACT CLASSES ==============
 CONTACT_CLASSES = {
     1: {"min": 250000, "max": float('inf'), "label": "Class 1 (250k+ Imp/Week)"},
