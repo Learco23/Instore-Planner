@@ -1889,6 +1889,35 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
     updated.pop("contacts", None)
     return LineItemResponse(**updated)
 
+@api_router.post("/line-items/{line_item_id}/duplicate")
+async def duplicate_line_item(line_item_id: str, user: dict = Depends(get_current_user)):
+    """Duplicate a line item within the same campaign"""
+    # Get original line item
+    line_item = await db.line_items.find_one({"id": line_item_id}, {"_id": 0})
+    if not line_item:
+        raise HTTPException(status_code=404, detail="Line item not found")
+    
+    # Create new line item with copied data
+    new_li_id = str(uuid.uuid4())
+    new_line_item = {
+        **line_item,
+        "id": new_li_id,
+        "name": f"{line_item['name']} (Kopie)",
+        "status": "active"
+    }
+    
+    await db.line_items.insert_one(new_line_item)
+    
+    # Fetch complete data for response
+    created = await db.line_items.find_one({"id": new_li_id}, {"_id": 0})
+    created.setdefault("applied_surcharges", [])
+    
+    return {
+        "status": "duplicated",
+        "original_id": line_item_id,
+        "new_line_item": LineItemResponse(**created)
+    }
+
 @api_router.delete("/line-items/{line_item_id}")
 async def delete_line_item(line_item_id: str, user: dict = Depends(get_current_user)):
     result = await db.line_items.delete_one({"id": line_item_id})

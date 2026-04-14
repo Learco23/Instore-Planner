@@ -24,6 +24,7 @@ import {
   createLineItem,
   updateLineItem,
   deleteLineItem,
+  duplicateLineItem,
   exportCampaign,
   syncToSalesforce,
   importStoresCsvSelection,
@@ -55,7 +56,8 @@ import {
   Zap,
   Coins,
   BookmarkCheck,
-  CalendarCheck
+  CalendarCheck,
+  Copy
 } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 
@@ -505,6 +507,17 @@ const CampaignBuilderPage = () => {
     }
   };
 
+  const handleDuplicateLineItem = async (lineItemId) => {
+    try {
+      const response = await duplicateLineItem(lineItemId);
+      const newLineItem = response.data.new_line_item;
+      setLineItems([...lineItems, newLineItem]);
+      toast.success(`Line Item dupliziert: ${newLineItem.name}`);
+    } catch (error) {
+      toast.error('Line Item konnte nicht dupliziert werden');
+    }
+  };
+
   const handleEditLineItem = (lineItem) => {
     setEditingLineItem(lineItem);
     setLineItemForm({
@@ -885,8 +898,9 @@ const CampaignBuilderPage = () => {
                               </div>
                             )}
                             <div className="flex items-center gap-1 mt-2 justify-end">
-                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleEditLineItem(li)}><Edit2 className="w-3 h-3" /></Button>
-                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-[#EF4444] hover:bg-[#EF4444]/10" onClick={() => handleDeleteLineItem(li.id)}><Trash2 className="w-3 h-3" /></Button>
+                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleEditLineItem(li)} title="Bearbeiten"><Edit2 className="w-3 h-3" /></Button>
+                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-[#3B82F6] hover:bg-[#3B82F6]/10" onClick={() => handleDuplicateLineItem(li.id)} title="Duplizieren"><Copy className="w-3 h-3" /></Button>
+                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-[#EF4444] hover:bg-[#EF4444]/10" onClick={() => handleDeleteLineItem(li.id)} title="Löschen"><Trash2 className="w-3 h-3" /></Button>
                             </div>
                           </div>
                         </div>

@@ -51,6 +51,7 @@ export const getLineItem = (id) => axios.get(`${API}/line-items/${id}`);
 export const createLineItem = (data) => axios.post(`${API}/line-items`, data);
 export const updateLineItem = (id, data) => axios.put(`${API}/line-items/${id}`, data);
 export const deleteLineItem = (id) => axios.delete(`${API}/line-items/${id}`);
+export const duplicateLineItem = (id) => axios.post(`${API}/line-items/${id}/duplicate`);
 
 // CPM Settings
 export const getCPMSettings = () => axios.get(`${API}/cpm-settings`);
