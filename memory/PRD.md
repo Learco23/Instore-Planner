@@ -264,8 +264,15 @@ AMC JSON Structure:
 
 ### P1 - Next
 - [ ] server.py Refactoring (>3200 Zeilen - sollte aufgeteilt werden in /routes und /services)
-- [ ] Salesforce API integration (waiting for credentials)
-- [ ] Multi-currency display in Excel exports
+
+### P2 - Backlog (Geparkt)
+- [ ] **Salesforce Integration** - Impressions, CPM, Budget-Daten an Salesforce übermitteln
+- [ ] **CMS Integration** - Übertragung von Creatives und Spielplänen an Digital Signage CMS
+- [ ] **Reporting auf Playout-Approvals** - Auswertungen basierend auf CMS-Bestätigungen
+- [ ] **Q4 AMC-Daten** - Separate amc_data_q4 pro Store, CSV-Upload im Admin Panel
+- [ ] **Automatische AMC-Schnittstelle** - API für regelmäßige AMC-Datenübermittlung
+- [ ] **Self-Service Buchungs-Frontend** - Separates Frontend für Kunden-Selbstbuchung (gleiche Backend-Logik, modular aktivierbar)
+- [ ] **CMS Approval Workflow** - Freigabe-Prozess für Kampagnen vor CMS-Übertragung
 
 ### P2 - Nice to Have
 - [ ] Real-time availability sync
