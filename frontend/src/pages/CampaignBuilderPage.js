@@ -1515,33 +1515,6 @@ const CampaignBuilderPage = () => {
                   </div>
                 </div>
 
-                {/* Network / Sub Net Filter */}
-                <div className="space-y-2">
-                  <Label className="text-xs text-[#5E6470]">Netz (Sub Net)</Label>
-                  <div className="flex flex-wrap gap-2 p-2 border border-[#E5E7EB] rounded-sm bg-white">
-                    {(allStoreOptions.networks || ['TV Department']).map((network) => (
-                      <button
-                        key={network}
-                        onClick={() => {
-                          const current = lineItemForm.filter_networks || [];
-                          if (current.includes(network)) {
-                            setLineItemForm({ ...lineItemForm, filter_networks: current.filter(n => n !== network) });
-                          } else {
-                            setLineItemForm({ ...lineItemForm, filter_networks: [...current, network] });
-                          }
-                        }}
-                        className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
-                          (lineItemForm.filter_networks || []).includes(network)
-                            ? 'bg-[#F59E0B] text-white'
-                            : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#F59E0B]'
-                        }`}
-                      >
-                        {network}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 {/* Contact Class */}
                 <div className="space-y-2">
                   <Label className="text-xs text-[#5E6470]">Kontaktklasse</Label>

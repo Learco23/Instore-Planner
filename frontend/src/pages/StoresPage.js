@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { getStores, getCountries, deleteStore, getStoreOptions } from '../services/api';
+import { getStores, getCountries, deleteStore } from '../services/api';
 import { toast } from 'sonner';
 import { MapPin, Search, Trash2, Filter } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
@@ -17,8 +17,6 @@ const StoresPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCountry, setFilterCountry] = useState('all');
   const [filterCity, setFilterCity] = useState('');
-  const [filterNetwork, setFilterNetwork] = useState('all');
-  const [networks, setNetworks] = useState(['TV Department']);
 
   useEffect(() => {
     fetchData();
@@ -26,21 +24,12 @@ const StoresPage = () => {
 
   useEffect(() => {
     fetchStores();
-  }, [filterCountry, filterNetwork]);
+  }, [filterCountry]);
 
   const fetchData = async () => {
     try {
       const countriesRes = await getCountries();
       setCountries(countriesRes.data);
-      // Load available networks from store options
-      try {
-        const optionsRes = await getStoreOptions();
-        if (optionsRes.data.networks && optionsRes.data.networks.length > 0) {
-          setNetworks(optionsRes.data.networks);
-        }
-      } catch (e) {
-        // Keep default networks
-      }
       await fetchStores();
     } catch (error) {
       toast.error(t('common.loadError', 'Daten konnten nicht geladen werden'));
@@ -53,7 +42,6 @@ const StoresPage = () => {
       const params = {};
       if (filterCountry && filterCountry !== 'all') params.country_id = filterCountry;
       if (filterCity) params.city = filterCity;
-      if (filterNetwork && filterNetwork !== 'all') params.network = filterNetwork;
       
       const response = await getStores(params);
       setStores(response.data);
@@ -127,19 +115,6 @@ const StoresPage = () => {
                 {countries.map((country) => (
                   <SelectItem key={country.id} value={country.id}>
                     {country.name} ({country.code})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={filterNetwork} onValueChange={setFilterNetwork}>
-              <SelectTrigger className="w-full sm:w-[180px] rounded-sm border-[#E5E7EB]" data-testid="filter-network-select">
-                <SelectValue placeholder="Alle Netze" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Alle Netze</SelectItem>
-                {networks.map((network) => (
-                  <SelectItem key={network} value={network}>
-                    {network}
                   </SelectItem>
                 ))}
               </SelectContent>
