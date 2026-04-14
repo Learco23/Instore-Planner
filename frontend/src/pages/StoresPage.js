@@ -4,10 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Checkbox } from '../components/ui/checkbox';
 import { getStores, getCountries, deleteStore } from '../services/api';
 import { toast } from 'sonner';
-import { MapPin, Search, Trash2, Filter } from 'lucide-react';
+import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
+import * as XLSX from 'xlsx';
 
 const StoresPage = () => {
   const { t } = useTranslation();
@@ -17,6 +19,7 @@ const StoresPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCountry, setFilterCountry] = useState('all');
   const [filterCity, setFilterCity] = useState('');
+  const [selectedStores, setSelectedStores] = useState(new Set());
 
   useEffect(() => {
     fetchData();
@@ -78,6 +81,82 @@ const StoresPage = () => {
   // Get unique cities for filter
   const cities = [...new Set(stores.map(s => s.city))].sort();
 
+  // Selection handlers
+  const toggleStoreSelection = (storeId) => {
+    setSelectedStores(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(storeId)) {
+        newSet.delete(storeId);
+      } else {
+        newSet.add(storeId);
+      }
+      return newSet;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedStores.size === filteredStores.length) {
+      // Deselect all
+      setSelectedStores(new Set());
+    } else {
+      // Select all filtered stores
+      setSelectedStores(new Set(filteredStores.map(s => s.id)));
+    }
+  };
+
+  const isAllSelected = filteredStores.length > 0 && selectedStores.size === filteredStores.length;
+  const isSomeSelected = selectedStores.size > 0 && selectedStores.size < filteredStores.length;
+
+  // Export to XLSX
+  const handleExportXLSX = () => {
+    const storesToExport = filteredStores.filter(s => selectedStores.has(s.id));
+    
+    if (storesToExport.length === 0) {
+      toast.error(t('stores.noSelection', 'Bitte wählen Sie mindestens einen Store aus'));
+      return;
+    }
+
+    // Prepare data for export with visible fields
+    const exportData = storesToExport.map(store => ({
+      'Name': store.name,
+      'Straße': store.street || '',
+      'Hausnummer': store.street_number || '',
+      'PLZ': store.zip || '',
+      'Stadt': store.city || '',
+      'Land': getCountryName(store.country_id),
+      'External ID': store.external_id || '',
+      'Breitengrad': store.latitude || '',
+      'Längengrad': store.longitude || '',
+    }));
+
+    // Create workbook and worksheet
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(exportData);
+
+    // Set column widths
+    ws['!cols'] = [
+      { wch: 30 }, // Name
+      { wch: 25 }, // Straße
+      { wch: 12 }, // Hausnummer
+      { wch: 10 }, // PLZ
+      { wch: 20 }, // Stadt
+      { wch: 15 }, // Land
+      { wch: 15 }, // External ID
+      { wch: 12 }, // Breitengrad
+      { wch: 12 }, // Längengrad
+    ];
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Inventar');
+
+    // Generate filename with date
+    const date = new Date().toISOString().split('T')[0];
+    const filename = `MMS_Inventar_${date}.xlsx`;
+
+    // Download file
+    XLSX.writeFile(wb, filename);
+    toast.success(t('stores.exportSuccess', '{{count}} Stores exportiert', { count: storesToExport.length }));
+  };
+
   return (
     <div className="space-y-6" data-testid="stores-page">
       {/* Header */}
@@ -90,6 +169,16 @@ const StoresPage = () => {
             {t('stores.storeCount', '{{count}} Stores in {{countries}} Ländern', { count: stores.length, countries: countries.length })}
           </p>
         </div>
+        {/* Download Button */}
+        <Button
+          onClick={handleExportXLSX}
+          disabled={selectedStores.size === 0}
+          className="bg-[#DF0000] hover:bg-[#C00000] text-white rounded-sm"
+          data-testid="download-inventory-btn"
+        >
+          <Download className="w-4 h-4 mr-2" />
+          {t('stores.downloadSelected', 'Download')} ({selectedStores.size})
+        </Button>
       </div>
 
       {/* Filters */}
@@ -149,9 +238,38 @@ const StoresPage = () => {
         {/* Store List */}
         <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-              {t('stores.storeList', 'Store-Liste')} ({filteredStores.length})
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
+                {t('stores.storeList', 'Store-Liste')} ({filteredStores.length})
+              </CardTitle>
+              {/* Select All Toggle */}
+              {filteredStores.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={toggleSelectAll}
+                  className="h-8 px-3 text-sm text-[#5E6470] hover:text-[#0A0A0A] rounded-sm"
+                  data-testid="select-all-btn"
+                >
+                  {isAllSelected ? (
+                    <>
+                      <CheckSquare className="w-4 h-4 mr-2 text-[#DF0000]" />
+                      {t('stores.deselectAll', 'Auswahl aufheben')}
+                    </>
+                  ) : (
+                    <>
+                      <Square className="w-4 h-4 mr-2" />
+                      {t('stores.selectAll', 'Alle auswählen')}
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+            {selectedStores.size > 0 && (
+              <p className="text-xs text-[#DF0000] mt-1">
+                {t('stores.selectedCount', '{{count}} ausgewählt', { count: selectedStores.size })}
+              </p>
+            )}
           </CardHeader>
           <CardContent className="p-0">
             {loading ? (
@@ -169,10 +287,20 @@ const StoresPage = () => {
                 {filteredStores.map((store) => (
                   <div 
                     key={store.id}
-                    className="flex items-start justify-between p-4 border-b border-[#E5E7EB] hover:bg-[#F9FAFB] transition-colors"
+                    className={`flex items-start justify-between p-4 border-b border-[#E5E7EB] hover:bg-[#F9FAFB] transition-colors cursor-pointer ${selectedStores.has(store.id) ? 'bg-[#DF0000]/5' : ''}`}
                     data-testid={`store-row-${store.id}`}
+                    onClick={() => toggleStoreSelection(store.id)}
                   >
                     <div className="flex items-start gap-3">
+                      {/* Checkbox */}
+                      <div className="pt-1" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedStores.has(store.id)}
+                          onCheckedChange={() => toggleStoreSelection(store.id)}
+                          className="border-[#E5E7EB] data-[state=checked]:bg-[#DF0000] data-[state=checked]:border-[#DF0000]"
+                          data-testid={`store-checkbox-${store.id}`}
+                        />
+                      </div>
                       <div className="w-8 h-8 bg-[#DF0000]/10 rounded-sm flex items-center justify-center flex-shrink-0 mt-0.5">
                         <MapPin className="w-4 h-4 text-[#DF0000]" />
                       </div>
@@ -193,7 +321,10 @@ const StoresPage = () => {
                       variant="ghost" 
                       size="sm" 
                       className="h-8 w-8 p-0 rounded-sm text-[#EF4444] hover:bg-[#EF4444]/10"
-                      onClick={() => handleDelete(store.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(store.id);
+                      }}
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>

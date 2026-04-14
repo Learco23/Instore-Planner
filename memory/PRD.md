@@ -2,6 +2,14 @@
 
 ## Last Updated: April 14, 2026
 
+## Session Summary (April 14, 2026) - Part 3
+- ✅ Implemented **Inventory Download** Feature on StoresPage
+  - Checkbox per Store für Einzelauswahl
+  - "Alle auswählen" / "Auswahl aufheben" Toggle
+  - Download-Button exportiert ausgewählte Stores als XLSX
+  - Exportierte Felder: Name, Straße, Hausnummer, PLZ, Stadt, Land, External ID, Lat/Lng
+  - Client-seitige Export-Logik mit xlsx-Bibliothek (bereits installiert)
+
 ## Session Summary (April 14, 2026) - Part 2
 - Completed i18n translations for ALL 8 languages (DE, EN, ES, TR, NL, IT, HU, PL)
 - Added Table of Contents navigation to server.py for better maintainability
@@ -239,8 +247,10 @@ AMC JSON Structure:
 - ✅ Wählbare Aufschläge / Selectable Surcharges (April 13, 2026)
 - ✅ Multi-Language Support / i18n (April 13, 2026)
 - ✅ Currency Selection in Campaign Builder (April 13, 2026)
+- ✅ **Inventory Download** Feature (April 14, 2026) - XLSX Export von ausgewählten Stores
 
 ### P1 - Next
+- [ ] server.py Refactoring (>3200 Zeilen - sollte aufgeteilt werden in /routes und /services)
 - [ ] Salesforce API integration (waiting for credentials)
 - [ ] Multi-currency display in Excel exports
 
