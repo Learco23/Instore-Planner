@@ -2093,7 +2093,16 @@ async def import_stores_from_csv(file: UploadFile = File(...), user: dict = Depe
     
     try:
         if file.filename.endswith('.csv'):
-            df = pd.read_csv(BytesIO(content))
+            # Try reading with header first, then without
+            try:
+                df = pd.read_csv(BytesIO(content))
+                # Check if first row looks like data (starts with MMS or SP or is numeric)
+                first_col = df.columns[0] if len(df.columns) > 0 else ""
+                if str(first_col).startswith(('MMS', 'SP-', 'mms')) or str(first_col).replace('-','').replace('_','').isalnum():
+                    # First row is data, not header - re-read without header
+                    df = pd.read_csv(BytesIO(content), header=None, names=['store_id'])
+            except:
+                df = pd.read_csv(BytesIO(content), header=None, names=['store_id'])
         elif file.filename.endswith(('.xlsx', '.xls')):
             df = pd.read_excel(BytesIO(content))
         else:
@@ -2101,8 +2110,11 @@ async def import_stores_from_csv(file: UploadFile = File(...), user: dict = Depe
         
         store_ids = []
         
-        # Try different column names
-        if 'store_id' in df.columns or 'external_id' in df.columns or 'mms_id' in df.columns:
+        # Get all values from first column if no recognized header
+        if len(df.columns) == 1 or not any(col in df.columns for col in ['store_id', 'external_id', 'mms_id', 'zip', 'city']):
+            # Single column or unrecognized headers - treat first column as store IDs
+            raw_ids = df.iloc[:, 0].dropna().astype(str).tolist()
+        elif 'store_id' in df.columns or 'external_id' in df.columns or 'mms_id' in df.columns:
             # Determine which column to use
             if 'mms_id' in df.columns:
                 col = 'mms_id'
@@ -2110,36 +2122,48 @@ async def import_stores_from_csv(file: UploadFile = File(...), user: dict = Depe
                 col = 'store_id'
             else:
                 col = 'external_id'
-            
             raw_ids = df[col].dropna().astype(str).tolist()
+        else:
+            raw_ids = []
+        
+        if raw_ids:
+            # Clean up IDs - remove MMS- prefix if present to get SP-* format
+            cleaned_ids = []
+            for raw_id in raw_ids:
+                raw_id = str(raw_id).strip()
+                # Remove "MMS-" prefix if present (MMS-SP-004828-G20 → SP-004828-G20)
+                if raw_id.upper().startswith('MMS-'):
+                    cleaned_id = raw_id[4:]  # Remove "MMS-"
+                else:
+                    cleaned_id = raw_id
+                cleaned_ids.append(cleaned_id)
             
-            # Try direct match first
-            stores = await db.stores.find({"external_id": {"$in": raw_ids}}, {"_id": 0, "id": 1, "external_id": 1}).to_list(10000)
+            # Try direct match with cleaned IDs
+            stores = await db.stores.find({"external_id": {"$in": cleaned_ids}}, {"_id": 0, "id": 1, "external_id": 1}).to_list(10000)
             store_ids = [s["id"] for s in stores]
             
-            # If no direct matches, try MMS format conversion (MMS001785 → SP-001785-*)
+            # If no direct matches, try regex matching on numeric part
             if not store_ids:
-                # Extract numeric part from MMS IDs (e.g., MMS001785 → 001785)
                 converted_patterns = []
                 for raw_id in raw_ids:
-                    # Remove MMS prefix and any non-numeric chars
+                    # Extract numeric part (e.g., MMS-SP-004828-G20 → 004828)
                     numeric_part = ''.join(filter(str.isdigit, str(raw_id)))
-                    if numeric_part:
-                        # Pad to 6 digits if needed
-                        numeric_part = numeric_part.zfill(6)
+                    if numeric_part and len(numeric_part) >= 4:
+                        # Take first 6 digits or pad to 6
+                        numeric_part = numeric_part[:6].zfill(6)
                         converted_patterns.append(numeric_part)
                 
                 if converted_patterns:
                     # Search for stores where external_id contains the numeric part
-                    regex_patterns = [{"external_id": {"$regex": f".*{num}.*"}} for num in converted_patterns]
+                    regex_patterns = [{"external_id": {"$regex": f".*{num}.*"}} for num in set(converted_patterns)]
                     stores = await db.stores.find({"$or": regex_patterns}, {"_id": 0, "id": 1}).to_list(10000)
                     store_ids = [s["id"] for s in stores]
         
-        elif 'zip' in df.columns:
+        if 'zip' in df.columns and not store_ids:
             zips = df['zip'].dropna().astype(str).tolist()
             stores = await db.stores.find({"zip": {"$in": zips}}, {"_id": 0, "id": 1}).to_list(10000)
             store_ids = [s["id"] for s in stores]
-        elif 'city' in df.columns:
+        if 'city' in df.columns and not store_ids:
             cities = df['city'].dropna().tolist()
             stores = await db.stores.find({"city": {"$in": cities}}, {"_id": 0, "id": 1}).to_list(10000)
             store_ids = [s["id"] for s in stores]
