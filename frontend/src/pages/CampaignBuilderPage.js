@@ -160,7 +160,7 @@ const CampaignBuilderPage = () => {
   
   // All stores from all countries for line item selection
   const [allStores, setAllStores] = useState([]);
-  const [allStoreOptions, setAllStoreOptions] = useState({ cities: [], states: [], brands: [] });
+  const [allStoreOptions, setAllStoreOptions] = useState({ cities: [], states: [], brands: [], networks: ['TV Department'] });
   
   // Store search
   const [storeSearchQuery, setStoreSearchQuery] = useState('');
@@ -1519,7 +1519,7 @@ const CampaignBuilderPage = () => {
                 <div className="space-y-2">
                   <Label className="text-xs text-[#5E6470]">Netz (Sub Net)</Label>
                   <div className="flex flex-wrap gap-2 p-2 border border-[#E5E7EB] rounded-sm bg-white">
-                    {['TV Department'].map((network) => (
+                    {(allStoreOptions.networks || ['TV Department']).map((network) => (
                       <button
                         key={network}
                         onClick={() => {
