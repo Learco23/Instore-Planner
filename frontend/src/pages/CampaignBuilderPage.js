@@ -154,6 +154,7 @@ const CampaignBuilderPage = () => {
     calculation_mode: 'auto',
     manual_frequency: null,
     target_budget: null,
+    target_sov: 100, // Target Share of Voice for auto mode (default 100%)
     // Selectable surcharges
     selected_surcharges: []
   });
@@ -547,6 +548,7 @@ const CampaignBuilderPage = () => {
       calculation_mode: lineItem.calculation_mode || 'auto',
       manual_frequency: lineItem.manual_frequency || null,
       target_budget: lineItem.target_budget || null,
+      target_sov: lineItem.target_sov || 100,
       selected_surcharges: lineItem.selected_surcharges || []
     });
     setShowLineItem(true);
@@ -587,6 +589,7 @@ const CampaignBuilderPage = () => {
       calculation_mode: 'auto',
       manual_frequency: null,
       target_budget: null,
+      target_sov: 100,
       selected_surcharges: []
     });
   };
@@ -1200,6 +1203,26 @@ const CampaignBuilderPage = () => {
                     data-testid="manual-frequency-input"
                   />
                   <p className="text-[10px] text-[#5E6470]">Standard: 48-72 Playouts/Stunde je nach Inventar</p>
+                </div>
+              )}
+
+              {lineItemForm.calculation_mode === 'auto' && (
+                <div className="mt-4 space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Ziel-SOV (Share of Voice)</Label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={lineItemForm.target_sov || 100}
+                      onChange={(e) => setLineItemForm({ ...lineItemForm, target_sov: Math.min(100, Math.max(1, parseInt(e.target.value) || 100)) })}
+                      placeholder="100"
+                      className="rounded-sm pr-8"
+                      data-testid="target-sov-input"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5E6470]">%</span>
+                  </div>
+                  <p className="text-[10px] text-[#5E6470]">Anteil an verfügbaren Slots (100% = alle verfügbaren Slots)</p>
                 </div>
               )}
               

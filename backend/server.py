@@ -210,6 +210,7 @@ class LineItemCreate(BaseModel):
     calculation_mode: str = "auto"
     manual_frequency: Optional[int] = None  # Frequency = Playouts per hour (e.g., 48)
     target_budget: Optional[float] = None  # For target_budget mode (in display currency)
+    target_sov: Optional[float] = 100.0  # Target Share of Voice for auto mode (1-100%)
     # Selectable Surcharges (Wählbare Aufschläge)
     selected_surcharges: List[str] = []  # List of surcharge IDs to apply
 
@@ -246,6 +247,7 @@ class LineItemResponse(BaseModel):
     calculation_mode: str = "auto"
     manual_frequency: Optional[int] = None  # Frequency = Playouts per hour
     target_budget: Optional[float] = None
+    target_sov: Optional[float] = 100.0  # Target SOV for auto mode
     # Selectable Surcharges
     selected_surcharges: List[str] = []
     applied_surcharges: List[dict] = []  # Details of applied surcharges for display
@@ -359,6 +361,7 @@ class PricingPreviewRequest(BaseModel):
     calculation_mode: str = "automatic"  # automatic, target_budget, manual_frequency
     target_budget: Optional[float] = None
     manual_frequency: Optional[int] = None
+    target_sov: Optional[float] = 100.0  # Target SOV for auto mode (1-100%)
 
 class StoreFilterRequest(BaseModel):
     country_id: Optional[str] = None
@@ -1176,7 +1179,8 @@ async def calculate_line_item_pricing(
     selected_hours: List[int],
     selected_surcharges: List[str] = [],
     filter_countries: List[str] = [],
-    exclude_campaign_id: Optional[str] = None  # Exclude this campaign when calculating availability
+    exclude_campaign_id: Optional[str] = None,  # Exclude this campaign when calculating availability
+    target_sov: float = 100.0  # Target Share of Voice for auto mode (1-100%)
 ) -> dict:
     """
     Calculate playouts, impressions, CPM, and gross price
@@ -1519,6 +1523,15 @@ async def calculate_line_item_pricing(
     if total_playouts_recalc > 0:
         total_playouts = int(total_playouts_recalc)
     
+    # Apply target_sov to scale playouts and impressions
+    # If target_sov < 100%, reduce playouts proportionally
+    effective_sov = max(1.0, min(100.0, target_sov))  # Clamp between 1-100%
+    sov_factor = effective_sov / 100.0
+    
+    # Scale playouts and impressions by target SOV
+    total_playouts = int(total_playouts * sov_factor)
+    total_impressions = int(total_impressions * sov_factor)
+    
     # Ensure impressions are at least equal to playouts
     total_impressions = max(int(total_impressions), total_playouts)
     
@@ -1586,6 +1599,7 @@ async def calculate_line_item_pricing(
         "cpm": round(cpm, 2),
         "gross_price": gross_price,
         "share_of_voice": share_of_voice,
+        "target_sov": effective_sov,  # The requested SOV
         "days": days,
         "targeting_days": targeting_days_count,
         "hours_per_day": hours_per_day,
@@ -1637,6 +1651,9 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
     
     # Get base pricing (auto-calculated) with selected surcharges
     # Use filter_countries from line item for multi-country CPM calculation
+    # Pass target_sov for auto mode to scale playouts/impressions
+    target_sov = line_item.target_sov if hasattr(line_item, 'target_sov') and line_item.target_sov else 100.0
+    
     pricing = await calculate_line_item_pricing(
         campaign.get("country_id"),  # May be None - countries now at line item level
         line_item.start_date,
@@ -1646,7 +1663,9 @@ async def create_line_item(line_item: LineItemCreate, user: dict = Depends(get_c
         line_item.selected_days,
         line_item.selected_hours,
         line_item.selected_surcharges,
-        line_item.filter_countries
+        line_item.filter_countries,
+        None,  # exclude_campaign_id
+        target_sov  # Target SOV for auto mode
     )
     
     cpm = pricing["cpm"]
@@ -1837,6 +1856,9 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         store_ids = [s["id"] for s in stores]
     
     # Get base pricing (auto-calculated) with selected surcharges
+    # Pass target_sov for auto mode
+    target_sov = line_item.target_sov if hasattr(line_item, 'target_sov') and line_item.target_sov else 100.0
+    
     pricing = await calculate_line_item_pricing(
         campaign.get("country_id"),  # May be None
         line_item.start_date,
@@ -1846,7 +1868,9 @@ async def update_line_item(line_item_id: str, line_item: LineItemCreate, user: d
         line_item.selected_days,
         line_item.selected_hours,
         line_item.selected_surcharges,
-        line_item.filter_countries
+        line_item.filter_countries,
+        None,  # exclude_campaign_id
+        target_sov  # Target SOV for auto mode
     )
     
     cpm = pricing["cpm"]
@@ -1970,10 +1994,11 @@ async def delete_line_item(line_item_id: str, user: dict = Depends(get_current_u
 
 @api_router.post("/pricing/preview")
 async def preview_pricing(request: PricingPreviewRequest, user: dict = Depends(get_current_user)):
+    target_sov = request.target_sov if request.target_sov else 100.0
     pricing = await calculate_line_item_pricing(
         request.country_id, request.start_date, request.end_date, request.spot_length,
         request.selected_stores, request.selected_days, request.selected_hours,
-        request.selected_surcharges, request.filter_countries
+        request.selected_surcharges, request.filter_countries, None, target_sov
     )
     return pricing
 

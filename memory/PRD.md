@@ -17,6 +17,11 @@
   - "Netz" Filter zwischen Marke und Kontaktklasse
   - Dynamische Netzwerk-Liste basierend auf verfügbaren Stores
   - Mehrfachauswahl möglich (wie bei Marke)
+- ✅ Implemented **Target SOV (Share of Voice)** for Auto Mode
+  - Neues Eingabefeld "Ziel-SOV" im Berechnungsmodus "Automatisch"
+  - Backend skaliert Playouts und Impressions entsprechend dem Ziel-SOV
+  - Beispiel: 50% SOV → 50% der Playouts von 100% SOV
+  - Validiert per API-Test (50% SOV → 1.378.944 Playouts, 100% SOV → 2.757.888 Playouts)
 
 ## Session Summary (April 14, 2026) - Part 2
 - Completed i18n translations for ALL 8 languages (DE, EN, ES, TR, NL, IT, HU, PL)
