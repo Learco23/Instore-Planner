@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { getCampaigns, getArchivedCampaigns, getCustomers, deleteCampaign, archiveCampaign, restoreCampaign, exportCampaign } from '../services/api';
+import { getCampaigns, getArchivedCampaigns, getCustomers, deleteCampaign, archiveCampaign, restoreCampaign, duplicateCampaign, exportCampaign } from '../services/api';
 import { toast } from 'sonner';
 import { 
   Plus, 
@@ -18,7 +18,8 @@ import {
   FileSpreadsheet,
   Archive,
   RotateCcw,
-  FolderArchive
+  FolderArchive,
+  Copy
 } from 'lucide-react';
 
 const CampaignsPage = () => {
@@ -74,6 +75,17 @@ const CampaignsPage = () => {
       toast.success('Kampagne wiederhergestellt');
     } catch (error) {
       toast.error('Wiederherstellung fehlgeschlagen');
+    }
+  };
+
+  const handleDuplicate = async (id) => {
+    try {
+      const response = await duplicateCampaign(id);
+      toast.success(`Kampagne dupliziert: ${response.data.new_campaign_name}`);
+      // Reload campaigns to show the new duplicate
+      fetchData();
+    } catch (error) {
+      toast.error('Duplizieren fehlgeschlagen');
     }
   };
 
@@ -197,6 +209,16 @@ const CampaignsPage = () => {
                           <Edit2 className="w-4 h-4 text-[#5E6470]" />
                         </Button>
                       </Link>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="h-8 w-8 p-0 rounded-sm hover:bg-[#3B82F6]/10"
+                        onClick={() => handleDuplicate(campaign.id)}
+                        title="Duplizieren"
+                        data-testid={`duplicate-campaign-${campaign.id}`}
+                      >
+                        <Copy className="w-4 h-4 text-[#3B82F6]" />
+                      </Button>
                       <Button 
                         variant="ghost" 
                         size="sm" 

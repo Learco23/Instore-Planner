@@ -977,6 +977,52 @@ async def restore_campaign(campaign_id: str, user: dict = Depends(get_current_us
         raise HTTPException(status_code=404, detail="Campaign not found")
     return {"status": "restored", "campaign_id": campaign_id}
 
+@api_router.post("/campaigns/{campaign_id}/duplicate")
+async def duplicate_campaign(campaign_id: str, user: dict = Depends(get_current_user)):
+    """Duplicate a campaign with all its line items"""
+    # Get original campaign
+    campaign = await db.campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # Create new campaign with copied data
+    new_campaign_id = str(uuid.uuid4())
+    new_campaign = {
+        **campaign,
+        "id": new_campaign_id,
+        "name": f"{campaign['name']} (Kopie)",
+        "status": "draft",  # Always start as draft
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    # Remove archived_at if present
+    new_campaign.pop("archived_at", None)
+    new_campaign.pop("status_updated_at", None)
+    
+    await db.campaigns.insert_one(new_campaign)
+    
+    # Get and duplicate all line items
+    line_items = await db.line_items.find({"campaign_id": campaign_id}, {"_id": 0}).to_list(1000)
+    duplicated_items = 0
+    
+    for li in line_items:
+        new_li_id = str(uuid.uuid4())
+        new_li = {
+            **li,
+            "id": new_li_id,
+            "campaign_id": new_campaign_id,
+            "status": "active"
+        }
+        await db.line_items.insert_one(new_li)
+        duplicated_items += 1
+    
+    return {
+        "status": "duplicated",
+        "original_campaign_id": campaign_id,
+        "new_campaign_id": new_campaign_id,
+        "new_campaign_name": new_campaign["name"],
+        "duplicated_line_items": duplicated_items
+    }
+
 @api_router.put("/campaigns/{campaign_id}/status")
 async def update_campaign_status(campaign_id: str, status: str, user: dict = Depends(get_current_user)):
     """Update campaign status (draft, reserved, booked, archived)
