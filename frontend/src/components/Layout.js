@@ -167,7 +167,7 @@ const Layout = ({ children }) => {
       {/* Footer */}
       <footer className="fixed bottom-0 left-0 right-0 py-2 text-center">
         <p className="text-[10px] text-[#C0C0C0]" style={{ opacity: 0.6 }}>
-          © {new Date().getFullYear()} All rights reserved by Learco Oestereich
+          © Copyright by Learco Oestereich
         </p>
       </footer>
     </div>

@@ -55,7 +55,7 @@ const LoginPage = () => {
           </div>
           
           <h1 className="text-4xl font-bold mb-6 leading-tight" style={{ fontFamily: 'Manrope' }}>
-            MediaMarktSaturn<br />In-Store Advertising
+            In-Store Advertising<br />Planning Tool
           </h1>
           
           <p className="text-lg text-gray-400 mb-12 max-w-md">
@@ -95,7 +95,7 @@ const LoginPage = () => {
           </div>
         </div>
 
-        <p className="text-sm text-gray-500">© 2025 DOOH Planner. Internal Tool.</p>
+        <p className="text-sm text-gray-500">© Copyright by Learco Oestereich</p>
       </div>
 
       {/* Right side - Login Form */}
