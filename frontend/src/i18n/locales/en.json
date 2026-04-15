@@ -7,29 +7,15 @@
     "admin": "Admin"
   },
   "common": {
+    "actions": "Actions",
+    "apply": "Apply",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
-    "create": "Create",
-    "search": "Search",
-    "filter": "Filter",
-    "export": "Export",
-    "import": "Import",
     "loading": "Loading...",
-    "noData": "No data available",
-    "confirm": "Confirm",
-    "yes": "Yes",
-    "no": "No",
-    "all": "All",
-    "none": "None",
-    "active": "Active",
-    "inactive": "Inactive",
-    "status": "Status",
-    "actions": "Actions",
-    "settings": "Settings",
-    "language": "Language",
-    "currency": "Currency"
+    "loadError": "Could not load data",
+    "refresh": "Refresh"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -241,15 +227,5 @@
     "createdAt": "Created At",
     "deleteUser": "Delete User",
     "noUsers": "No users found"
-  },
-  "common": {
-    "actions": "Actions",
-    "apply": "Apply",
-    "save": "Save",
-    "cancel": "Cancel",
-    "delete": "Delete",
-    "edit": "Edit",
-    "loading": "Loading...",
-    "loadError": "Could not load data"
   }
 }
