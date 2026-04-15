@@ -189,13 +189,6 @@ const ForecastPage = () => {
           color="bg-[#EC4899]/10 text-[#EC4899]"
           suffix=" slots"
         />
-        <StatCard 
-          title={t('forecast.activeStores', 'Aktive Stores')} 
-          value={summary?.stores_count || 0} 
-          icon={MapPin} 
-          color="bg-[#14B8A6]/10 text-[#14B8A6]"
-          suffix=" stores"
-        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

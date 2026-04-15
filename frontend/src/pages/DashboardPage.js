@@ -74,7 +74,6 @@ const DashboardPage = () => {
           <h1 className="text-2xl md:text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
             {t('dashboard.title')}
           </h1>
-          <p className="text-sm text-[#5E6470] mt-1">{t('dashboard.subtitle', 'Übersicht Ihres DOOH-Planungssystems')}</p>
         </div>
         <Link to="/campaigns/new">
           <Button className="bg-[#DF0000] hover:bg-[#B30000] text-white rounded-sm h-9" data-testid="new-campaign-btn">

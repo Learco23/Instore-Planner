@@ -78,10 +78,10 @@ const HOURS = Array.from({ length: 24 }, (_, i) => ({
 }));
 
 const CONTACT_CLASSES = [
-  { value: 1, label: 'Class 1 (250k+ Imp/Week)' },
-  { value: 2, label: 'Class 2 (200k-250k Imp/Week)' },
-  { value: 3, label: 'Class 3 (100k-200k Imp/Week)' },
-  { value: 4, label: 'Class 4 (0-100k Imp/Week)' }
+  { value: 1, label: 'K1', description: 'Stores mit 250.000+ Kontakten/Woche' },
+  { value: 2, label: 'K2', description: 'Stores mit 200.000-250.000 Kontakten/Woche' },
+  { value: 3, label: 'K3', description: 'Stores mit 100.000-200.000 Kontakten/Woche' },
+  { value: 4, label: 'K4', description: 'Stores mit 0-100.000 Kontakten/Woche' }
 ];
 
 // Currency formatting helper
@@ -1364,9 +1364,6 @@ const CampaignBuilderPage = () => {
                   <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="rounded-sm h-8 bg-white">
                     <Upload className="w-3 h-3 mr-1" /> CSV Import
                   </Button>
-                  <Button variant="outline" size="sm" onClick={selectAllFilteredStores} className="rounded-sm h-8 bg-white">
-                    <CheckSquare className="w-3 h-3 mr-1" /> Alle auswählen
-                  </Button>
                 </div>
               </div>
 
@@ -1572,45 +1569,54 @@ const CampaignBuilderPage = () => {
                 </div>
 
                 {/* Screen Packages */}
-                {screenPackages.length > 0 && (
-                  <div className="space-y-2">
-                    <Label className="text-xs text-[#5E6470]">Screen-Paket</Label>
-                    <Select 
-                      value={lineItemForm.filter_screen_package || ''} 
-                      onValueChange={(value) => {
-                        setLineItemForm({ ...lineItemForm, filter_screen_package: value === 'none' ? '' : value });
-                        // If a package is selected, auto-select the stores from that package
-                        if (value && value !== 'none') {
-                          const pkg = screenPackages.find(p => p.id === value);
-                          if (pkg && pkg.store_ids) {
-                            setLineItemForm(prev => ({ 
-                              ...prev, 
-                              filter_screen_package: value,
-                              selected_stores: pkg.store_ids 
-                            }));
-                          }
+                <div className="space-y-2">
+                  <Label className="text-xs text-[#5E6470]">Screen-Paket</Label>
+                  <Select 
+                    value={lineItemForm.filter_screen_package || ''} 
+                    onValueChange={(value) => {
+                      setLineItemForm({ ...lineItemForm, filter_screen_package: value === 'none' ? '' : value });
+                      // If a package is selected, auto-select the stores from that package
+                      if (value && value !== 'none') {
+                        const pkg = screenPackages.find(p => p.id === value);
+                        if (pkg && pkg.store_ids) {
+                          setLineItemForm(prev => ({ 
+                            ...prev, 
+                            filter_screen_package: value,
+                            selected_stores: pkg.store_ids 
+                          }));
                         }
-                      }}
-                    >
-                      <SelectTrigger className="w-full rounded-sm border-[#F59E0B] bg-white">
-                        <SelectValue placeholder="Paket wählen..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Kein Paket</SelectItem>
-                        {screenPackages.map((pkg) => (
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="w-full rounded-sm border-[#F59E0B] bg-white">
+                      <SelectValue placeholder="Paket wählen..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Kein Paket</SelectItem>
+                      {screenPackages.length > 0 ? (
+                        screenPackages.map((pkg) => (
                           <SelectItem key={pkg.id} value={pkg.id}>
                             {pkg.name} ({pkg.store_count || pkg.store_ids?.length || 0} Stores)
                           </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {lineItemForm.filter_screen_package && (
-                      <p className="text-[10px] text-[#F59E0B]">
-                        Stores aus diesem Paket werden automatisch ausgewählt
-                      </p>
-                    )}
-                  </div>
-                )}
+                        ))
+                      ) : (
+                        <SelectItem value="no-packages" disabled>
+                          Keine Pakete vorhanden
+                        </SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                  {lineItemForm.filter_screen_package && (
+                    <p className="text-[10px] text-[#F59E0B]">
+                      Stores aus diesem Paket werden automatisch ausgewählt
+                    </p>
+                  )}
+                  {screenPackages.length === 0 && (
+                    <p className="text-[10px] text-[#5E6470]">
+                      Erstellen Sie Pakete in der Stores-Übersicht
+                    </p>
+                  )}
+                </div>
 
                 {/* Contact Class */}
                 <div className="space-y-2">
@@ -1627,6 +1633,7 @@ const CampaignBuilderPage = () => {
                             setLineItemForm({ ...lineItemForm, filter_contact_classes: [...current, cc.value] });
                           }
                         }}
+                        title={cc.description}
                         className={`px-2 py-1.5 rounded text-xs font-medium transition-colors ${
                           lineItemForm.filter_contact_classes.includes(cc.value)
                             ? 'bg-[#8B5CF6] text-white'
@@ -1647,25 +1654,35 @@ const CampaignBuilderPage = () => {
                     ? `${lineItemForm.selected_stores.length} Stores manuell ausgewählt`
                     : `${getFilteredStores().length} Stores nach Filter`}</strong>
                 </p>
-                {(lineItemForm.filter_countries.length > 0 || lineItemForm.filter_cities.length > 0 || lineItemForm.filter_states.length > 0 || lineItemForm.filter_brands.length > 0 || (lineItemForm.filter_networks || []).length > 0 || lineItemForm.filter_contact_classes.length > 0) && (
+                <div className="flex gap-2">
                   <Button 
-                    variant="ghost" 
+                    variant="outline" 
                     size="sm" 
-                    className="text-xs h-6 text-[#EF4444]" 
-                    onClick={() => setLineItemForm({ 
-                      ...lineItemForm, 
-                      filter_countries: [],
-                      filter_cities: [], 
-                      filter_states: [], 
-                      filter_brands: [],
-                      filter_networks: [],
-                      filter_contact_classes: [],
-                      selected_stores: []
-                    })}
+                    onClick={selectAllFilteredStores} 
+                    className="rounded-sm h-7 text-xs bg-white"
                   >
-                    Alle Filter zurücksetzen
+                    <CheckSquare className="w-3 h-3 mr-1" /> Alle auswählen
                   </Button>
-                )}
+                  {(lineItemForm.filter_countries.length > 0 || lineItemForm.filter_cities.length > 0 || lineItemForm.filter_states.length > 0 || lineItemForm.filter_brands.length > 0 || (lineItemForm.filter_networks || []).length > 0 || lineItemForm.filter_contact_classes.length > 0) && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-xs h-7 text-[#EF4444]" 
+                      onClick={() => setLineItemForm({ 
+                        ...lineItemForm, 
+                        filter_countries: [],
+                        filter_cities: [], 
+                        filter_states: [], 
+                        filter_brands: [],
+                        filter_networks: [],
+                        filter_contact_classes: [],
+                        selected_stores: []
+                      })}
+                    >
+                      Alle Filter zurücksetzen
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
 

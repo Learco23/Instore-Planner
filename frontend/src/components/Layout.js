@@ -32,8 +32,8 @@ const Layout = ({ children }) => {
   const navigation = [
     { name: t('nav.dashboard'), href: '/', icon: LayoutDashboard },
     { name: t('nav.campaigns'), href: '/campaigns', icon: Megaphone },
-    { name: t('nav.stores'), href: '/stores', icon: MapPin },
     { name: t('nav.forecast'), href: '/forecast', icon: BarChart3 },
+    { name: t('nav.stores'), href: '/stores', icon: MapPin },
     { name: t('nav.admin'), href: '/admin', icon: Settings },
   ];
 
