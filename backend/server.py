@@ -2668,17 +2668,19 @@ async def get_forecast_filter_options(
     if state:
         store_query["state"] = state
     
-    stores = await db.stores.find(store_query, {"_id": 0, "country_id": 1, "state": 1, "city": 1}).to_list(10000)
+    stores = await db.stores.find(store_query, {"_id": 0, "country_id": 1, "state": 1, "city": 1, "network": 1}).to_list(10000)
     
     # Get unique values
     countries = await db.countries.find({}, {"_id": 0}).to_list(100)
     states = sorted(list(set(s.get("state", "") for s in stores if s.get("state"))))
     cities = sorted(list(set(s.get("city", "") for s in stores if s.get("city"))))
+    networks = sorted(list(set(s.get("network", "TV Department") for s in stores if s.get("network"))))
     
     return {
         "countries": [{"id": c["id"], "name": c["name"]} for c in countries],
         "states": states,
-        "cities": cities
+        "cities": cities,
+        "networks": networks
     }
 
 @api_router.get("/forecast/summary")
@@ -2855,6 +2857,7 @@ async def get_forecast_heatmap(
     country_id: Optional[str] = None,
     state: Optional[str] = None,
     city: Optional[str] = None,
+    network: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     user: dict = Depends(get_current_user)
@@ -2867,6 +2870,8 @@ async def get_forecast_heatmap(
         query["state"] = state
     if city:
         query["city"] = {"$regex": city, "$options": "i"}
+    if network:
+        query["network"] = network
     
     stores = await db.stores.find(query, {"_id": 0}).to_list(100)
     
@@ -2975,8 +2980,8 @@ async def get_forecast_heatmap(
                 total_blocked = booked_slots + reserved_slots
                 fill_rate = min(100, int((total_blocked / available_slots) * 100)) if available_slots > 0 else 0
                 
-                # Determine status color: green (<50%), yellow (50-80%), red (>80%)
-                if fill_rate < 50:
+                # Determine status color: green (<60%), yellow (60-80%), red (>80%)
+                if fill_rate < 60:
                     status = "available"  # Green
                 elif fill_rate < 80:
                     status = "limited"    # Yellow

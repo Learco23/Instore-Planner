@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -99,6 +100,7 @@ const formatCurrency = (amount, currencyCode, currencies) => {
 const CampaignBuilderPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const isEdit = !!id;
   const fileInputRef = useRef(null);
 
@@ -358,11 +360,18 @@ const CampaignBuilderPage = () => {
       });
     }
     
-    // Calculate final CPM
-    const dynamicCpm = baseCpm + timeSurcharge + storeSurcharge + selectableSurchargeTotal;
+    // Apply spot length multiplier
+    const spotLength = lineItemForm.spot_length || 10;
+    const spotLengthMultiplier = spotLength / 10; // 10s = 1x, 20s = 2x, 30s = 3x
+    
+    // Calculate final CPM with spot length factor
+    const baseCpmWithSpotLength = baseCpm * spotLengthMultiplier;
+    const dynamicCpm = baseCpmWithSpotLength + timeSurcharge + storeSurcharge + selectableSurchargeTotal;
     
     return {
       base: baseCpm,
+      spotLengthMultiplier,
+      spotLengthCpm: baseCpmWithSpotLength,
       timeSurcharge,
       storeSurcharge,
       selectableSurcharges: selectableSurchargeTotal,
@@ -1477,19 +1486,22 @@ const CampaignBuilderPage = () => {
                     {getDynamicCPM() && (
                       <div className="mb-3 pb-3 border-b border-[#E5E7EB]">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#0A0A0A]">Berechneter CPM:</span>
+                          <span className="text-xs font-semibold text-[#0A0A0A]">{t('lineItem.calculatedCpm', 'Berechneter CPM')}:</span>
                           <span className="text-xl font-bold text-[#DF0000]" data-testid="dynamic-cpm-display">€{getDynamicCPM().total.toFixed(2)}</span>
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] mt-2 text-[#5E6470]">
-                          <span>Basis: €{getDynamicCPM().base.toFixed(2)}</span>
+                          <span>{t('lineItem.baseCpm', 'Basis')}: €{getDynamicCPM().base.toFixed(2)}</span>
+                          {getDynamicCPM().spotLengthMultiplier !== 1 && (
+                            <span className="text-green-600">× {getDynamicCPM().spotLengthMultiplier}x ({lineItemForm.spot_length}s) = €{getDynamicCPM().spotLengthCpm.toFixed(2)}</span>
+                          )}
                           {getDynamicCPM().timeSurcharge > 0 && (
-                            <span className="text-yellow-600">+ Zeit/Tag: €{getDynamicCPM().timeSurcharge.toFixed(2)}</span>
+                            <span className="text-yellow-600">+ {t('lineItem.timeSurcharge', 'Zeit/Tag')}: €{getDynamicCPM().timeSurcharge.toFixed(2)}</span>
                           )}
                           {getDynamicCPM().storeSurcharge > 0 && (
-                            <span className="text-blue-600">+ Store-Auswahl: €{getDynamicCPM().storeSurcharge.toFixed(2)}</span>
+                            <span className="text-blue-600">+ {t('lineItem.storeSurcharge', 'Store-Auswahl')}: €{getDynamicCPM().storeSurcharge.toFixed(2)}</span>
                           )}
                           {getDynamicCPM().selectableSurcharges > 0 && (
-                            <span className="text-purple-600">+ Aufschläge: €{getDynamicCPM().selectableSurcharges.toFixed(2)}</span>
+                            <span className="text-purple-600">+ {t('lineItem.surcharges', 'Aufschläge')}: €{getDynamicCPM().selectableSurcharges.toFixed(2)}</span>
                           )}
                         </div>
                       </div>
