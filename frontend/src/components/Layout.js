@@ -53,7 +53,7 @@ const Layout = ({ children }) => {
                 <Monitor className="w-5 h-5 text-white" />
               </div>
               <span className="text-lg font-bold tracking-tight text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-                MMS Store Activator
+                RM Instore Planner
               </span>
             </Link>
             
@@ -160,9 +160,16 @@ const Layout = ({ children }) => {
       </nav>
 
       {/* Page Content */}
-      <main className="max-w-[1600px] mx-auto px-4 md:px-8 py-6">
+      <main className="max-w-[1600px] mx-auto px-4 md:px-8 py-6 pb-16">
         {children}
       </main>
+
+      {/* Footer */}
+      <footer className="fixed bottom-0 left-0 right-0 py-2 text-center">
+        <p className="text-[10px] text-[#C0C0C0]" style={{ opacity: 0.6 }}>
+          © {new Date().getFullYear()} All rights reserved by Learco Oestereich
+        </p>
+      </footer>
     </div>
   );
 };
