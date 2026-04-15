@@ -2,6 +2,25 @@
 
 ## Last Updated: April 15, 2026
 
+## Session Summary (April 15, 2026) - POI Umkreissuche Feature
+
+### ✅ POI (Point of Interest) Radius-Filter (FERTIG)
+- **Backend Endpoint**: `POST /api/stores/filter-by-poi`
+  - Haversine-Formel zur Distanzberechnung
+  - Parameter: `pois` (Array mit Name, Lat, Lng), `radius_km` (1-50), optional `country_id`
+  - Response: gefilterte Stores + Distanz-Info pro Store
+- **StoresPage Integration**:
+  - "POI Radius Search" Button im Header
+  - POI-Panel mit CSV-Upload, Radius-Slider, Filter-Button
+  - Gefilterte Stores werden automatisch ausgewählt
+- **CampaignBuilderPage Integration**:
+  - "POI Radius Search" Button in STORE-AUSWAHL Sektion des Line Item Dialogs
+  - Gleiche POI-Panel Funktionalität wie auf StoresPage
+- **i18n**: Alle 8 Sprachen mit 20 POI-Übersetzungsschlüsseln
+- **Testing**: 100% Backend (12/12 Tests), 100% Frontend verifiziert
+
+---
+
 ## Session Summary (April 15, 2026) - 13-Punkte Feedback Liste KOMPLETT
 
 ### ✅ Punkt 11 - Rollenverwaltung (FERTIG)
