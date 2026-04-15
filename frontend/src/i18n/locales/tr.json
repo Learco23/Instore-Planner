@@ -250,5 +250,26 @@
       "admin": "Yönetici alanı dahil tam erişim"
     },
     "role": "Rol"
+  },
+  "poi": {
+    "title": "POI Yarıçap Araması",
+    "uploadCsv": "POI listesi yükle (CSV)",
+    "csvFormat": "Format: Ad, Enlem, Boylam",
+    "loadedPois": "Yüklenen POI'ler",
+    "radius": "Yarıçap",
+    "applyFilter": "Yarıçaptaki mağazaları bul",
+    "filtering": "Aranıyor...",
+    "noValidPois": "Geçerli POI bulunamadı",
+    "poisLoaded": "{{count}} POI yüklendi",
+    "parseError": "Dosya ayrıştırma hatası",
+    "noPoisSelected": "POI seçilmedi",
+    "noStoresFound": "Yarıçapta mağaza bulunamadı",
+    "storesFound": "{{count}} mağaza bulundu",
+    "filterError": "Filtreleme hatası",
+    "resultFound": "{{pois}} POI'den {{radius}} km yarıçapta {{count}} mağaza bulundu",
+    "csvExample": "CSV Örneği",
+    "activeFilter": "POI filtresi aktif",
+    "clearFilter": "Filtreyi temizle",
+    "poiFilterForLineItem": "Mağaza seçimi için POI filtresi"
   }
 }

@@ -283,5 +283,26 @@
     "roleUpdated": "Rolle aktualisiert",
     "accessDenied": "Zugriff verweigert",
     "noPermission": "Sie haben keine Berechtigung für den Admin-Bereich"
+  },
+  "poi": {
+    "title": "POI Umkreissuche",
+    "uploadCsv": "POI-Liste hochladen (CSV)",
+    "csvFormat": "Format: Name, Lat, Lng",
+    "loadedPois": "Geladene POIs",
+    "radius": "Umkreis",
+    "applyFilter": "Stores im Umkreis finden",
+    "filtering": "Suche läuft...",
+    "noValidPois": "Keine gültigen POIs gefunden",
+    "poisLoaded": "{{count}} POIs geladen",
+    "parseError": "Fehler beim Parsen der Datei",
+    "noPoisSelected": "Keine POIs ausgewählt",
+    "noStoresFound": "Keine Stores im Umkreis gefunden",
+    "storesFound": "{{count}} Stores gefunden",
+    "filterError": "Fehler beim Filtern",
+    "resultFound": "{{count}} Stores in {{radius}} km Umkreis von {{pois}} POIs gefunden",
+    "csvExample": "CSV Beispiel",
+    "activeFilter": "POI-Filter aktiv",
+    "clearFilter": "Filter aufheben",
+    "poiFilterForLineItem": "POI-Filter für Store-Auswahl"
   }
 }

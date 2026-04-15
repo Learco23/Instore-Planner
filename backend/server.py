@@ -697,6 +697,81 @@ async def get_store_options(country_id: Optional[str] = None, user: dict = Depen
     states = sorted(list(set(s.get("state", "") for s in stores if s.get("state"))))
     zips = sorted(list(set(s.get("zip", "") for s in stores if s.get("zip"))))
     brands = sorted(list(set(s.get("brand", "") for s in stores if s.get("brand"))))
+
+# ============== POI RADIUS FILTER ==============
+
+def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate the great circle distance in kilometers between two points on earth"""
+    from math import radians, cos, sin, asin, sqrt
+    
+    # Convert to radians
+    lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
+    
+    # Haversine formula
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+    c = 2 * asin(sqrt(a))
+    
+    # Earth radius in kilometers
+    r = 6371
+    return c * r
+
+class POI(BaseModel):
+    name: str
+    lat: float
+    lng: float
+
+class POIFilterRequest(BaseModel):
+    pois: List[POI]
+    radius_km: float = 5.0
+    country_id: Optional[str] = None
+
+@api_router.post("/stores/filter-by-poi")
+async def filter_stores_by_poi(request: POIFilterRequest, user: dict = Depends(get_current_user)):
+    """Filter stores within radius of given POIs"""
+    # Get all stores (optionally filtered by country)
+    query = {}
+    if request.country_id:
+        query["country_id"] = request.country_id
+    
+    all_stores = await db.stores.find(query, {"_id": 0}).to_list(10000)
+    
+    matching_stores = []
+    store_poi_distances = {}  # Store ID -> closest POI info
+    
+    for store in all_stores:
+        store_lat = store.get("lat")
+        store_lng = store.get("lng")
+        
+        if store_lat is None or store_lng is None:
+            continue
+        
+        # Check distance to each POI
+        closest_poi = None
+        closest_distance = float('inf')
+        
+        for poi in request.pois:
+            distance = haversine_distance(store_lat, store_lng, poi.lat, poi.lng)
+            if distance <= request.radius_km and distance < closest_distance:
+                closest_distance = distance
+                closest_poi = poi
+        
+        if closest_poi:
+            store_id = store.get("id")
+            matching_stores.append(store)
+            store_poi_distances[store_id] = {
+                "poi_name": closest_poi.name,
+                "distance_km": round(closest_distance, 2)
+            }
+    
+    return {
+        "stores": matching_stores,
+        "store_count": len(matching_stores),
+        "poi_count": len(request.pois),
+        "radius_km": request.radius_km,
+        "store_poi_info": store_poi_distances
+    }
     # Get unique networks, default to "TV Department" if not set
     networks = sorted(list(set(s.get("network", "TV Department") for s in stores)))
     

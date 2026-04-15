@@ -62,6 +62,7 @@ import {
   Copy
 } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
+import POIFilter from '../components/POIFilter';
 
 const DAYS = [
   { value: 1, label: 'Mo' },
@@ -170,6 +171,10 @@ const CampaignBuilderPage = () => {
   
   // Store search
   const [storeSearchQuery, setStoreSearchQuery] = useState('');
+  
+  // POI Filter state for Line Item
+  const [showPOIFilter, setShowPOIFilter] = useState(false);
+  const [poiFilterActive, setPoiFilterActive] = useState(false);
 
   useEffect(() => {
     fetchInitialData();
@@ -723,6 +728,20 @@ const CampaignBuilderPage = () => {
       toast.error('CSV Import fehlgeschlagen');
     }
     e.target.value = '';
+  };
+
+  // POI Filter handler - selects stores within radius of POIs
+  const handlePOIStoresFiltered = (filteredStores, storePoiInfo) => {
+    const storeIds = filteredStores.map(s => s.id);
+    setLineItemForm({ ...lineItemForm, selected_stores: storeIds });
+    setPoiFilterActive(true);
+    setShowPOIFilter(false);
+    toast.success(t('poi.storesFound', '{{count}} Stores gefunden', { count: filteredStores.length }));
+  };
+
+  const clearPOIFilter = () => {
+    setPoiFilterActive(false);
+    setLineItemForm({ ...lineItemForm, selected_stores: [] });
   };
 
   const selectAllFilteredStores = () => {
@@ -1423,8 +1442,50 @@ const CampaignBuilderPage = () => {
                   <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="rounded-sm h-8 bg-white">
                     <Upload className="w-3 h-3 mr-1" /> CSV Import
                   </Button>
+                  <Button 
+                    variant={showPOIFilter ? "default" : "outline"} 
+                    size="sm" 
+                    onClick={() => setShowPOIFilter(!showPOIFilter)} 
+                    className={showPOIFilter 
+                      ? "rounded-sm h-8 bg-[#DF0000] hover:bg-[#B30000] text-white" 
+                      : "rounded-sm h-8 bg-white border-[#DF0000] text-[#DF0000] hover:bg-[#DF0000] hover:text-white"}
+                    data-testid="poi-filter-toggle-btn"
+                  >
+                    <Target className="w-3 h-3 mr-1" /> {t('poi.title', 'POI Umkreis')}
+                  </Button>
                 </div>
               </div>
+
+              {/* POI Filter Panel */}
+              {showPOIFilter && (
+                <POIFilter
+                  onStoresFiltered={handlePOIStoresFiltered}
+                  countryId={lineItemForm.filter_countries.length === 1 ? lineItemForm.filter_countries[0] : null}
+                  onClose={() => setShowPOIFilter(false)}
+                  className="border-[#DF0000]/30"
+                />
+              )}
+
+              {/* Active POI Filter Indicator */}
+              {poiFilterActive && lineItemForm.selected_stores.length > 0 && (
+                <div className="flex items-center justify-between p-2 bg-[#FEF2F2] border border-[#DF0000]/30 rounded-sm">
+                  <div className="flex items-center gap-2 text-[#DF0000]">
+                    <Target className="w-4 h-4" />
+                    <span className="text-xs font-medium">
+                      {t('poi.activeFilter', 'POI-Filter aktiv')}: {lineItemForm.selected_stores.length} Stores
+                    </span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearPOIFilter}
+                    className="h-6 text-xs text-[#DF0000] hover:bg-[#DF0000]/10"
+                  >
+                    <X className="w-3 h-3 mr-1" />
+                    {t('poi.clearFilter', 'Filter aufheben')}
+                  </Button>
+                </div>
+              )}
 
               {/* Country Multi-Select (TOP LEVEL) */}
               <div className="space-y-3 p-3 bg-[#F9FAFB] rounded-sm">

@@ -250,5 +250,26 @@
       "admin": "Accesso completo inclusa area Admin"
     },
     "role": "Ruolo"
+  },
+  "poi": {
+    "title": "Ricerca Raggio POI",
+    "uploadCsv": "Carica lista POI (CSV)",
+    "csvFormat": "Formato: Nome, Lat, Lng",
+    "loadedPois": "POI caricati",
+    "radius": "Raggio",
+    "applyFilter": "Trova negozi nel raggio",
+    "filtering": "Ricerca in corso...",
+    "noValidPois": "Nessun POI valido trovato",
+    "poisLoaded": "{{count}} POI caricati",
+    "parseError": "Errore nell'analisi del file",
+    "noPoisSelected": "Nessun POI selezionato",
+    "noStoresFound": "Nessun negozio trovato nel raggio",
+    "storesFound": "{{count}} negozi trovati",
+    "filterError": "Errore nel filtraggio",
+    "resultFound": "{{count}} negozi trovati entro {{radius}} km da {{pois}} POI",
+    "csvExample": "Esempio CSV",
+    "activeFilter": "Filtro POI attivo",
+    "clearFilter": "Cancella filtro",
+    "poiFilterForLineItem": "Filtro POI per selezione negozi"
   }
 }

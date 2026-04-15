@@ -250,5 +250,26 @@
       "admin": "Volledige toegang inclusief Admin-gebied"
     },
     "role": "Rol"
+  },
+  "poi": {
+    "title": "POI Straal Zoeken",
+    "uploadCsv": "POI-lijst uploaden (CSV)",
+    "csvFormat": "Formaat: Naam, Lat, Lng",
+    "loadedPois": "Geladen POIs",
+    "radius": "Straal",
+    "applyFilter": "Winkels binnen straal vinden",
+    "filtering": "Zoeken...",
+    "noValidPois": "Geen geldige POIs gevonden",
+    "poisLoaded": "{{count}} POIs geladen",
+    "parseError": "Fout bij het parseren van bestand",
+    "noPoisSelected": "Geen POIs geselecteerd",
+    "noStoresFound": "Geen winkels gevonden binnen straal",
+    "storesFound": "{{count}} winkels gevonden",
+    "filterError": "Fout bij filteren",
+    "resultFound": "{{count}} winkels gevonden binnen {{radius}} km straal van {{pois}} POIs",
+    "csvExample": "CSV Voorbeeld",
+    "activeFilter": "POI-filter actief",
+    "clearFilter": "Filter wissen",
+    "poiFilterForLineItem": "POI-filter voor winkelselectie"
   }
 }

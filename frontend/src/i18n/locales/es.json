@@ -250,5 +250,26 @@
       "admin": "Acceso completo incluyendo área de Admin"
     },
     "role": "Rol"
+  },
+  "poi": {
+    "title": "Búsqueda por Radio POI",
+    "uploadCsv": "Subir lista POI (CSV)",
+    "csvFormat": "Formato: Nombre, Lat, Lng",
+    "loadedPois": "POIs cargados",
+    "radius": "Radio",
+    "applyFilter": "Buscar tiendas en el radio",
+    "filtering": "Buscando...",
+    "noValidPois": "No se encontraron POIs válidos",
+    "poisLoaded": "{{count}} POIs cargados",
+    "parseError": "Error al analizar archivo",
+    "noPoisSelected": "No hay POIs seleccionados",
+    "noStoresFound": "No se encontraron tiendas en el radio",
+    "storesFound": "{{count}} tiendas encontradas",
+    "filterError": "Error al filtrar",
+    "resultFound": "{{count}} tiendas encontradas en un radio de {{radius}} km de {{pois}} POIs",
+    "csvExample": "Ejemplo CSV",
+    "activeFilter": "Filtro POI activo",
+    "clearFilter": "Borrar filtro",
+    "poiFilterForLineItem": "Filtro POI para selección de tiendas"
   }
 }

@@ -250,5 +250,26 @@
       "admin": "Pełny dostęp w tym obszar administracyjny"
     },
     "role": "Rola"
+  },
+  "poi": {
+    "title": "Wyszukiwanie w Promieniu POI",
+    "uploadCsv": "Prześlij listę POI (CSV)",
+    "csvFormat": "Format: Nazwa, Lat, Lng",
+    "loadedPois": "Załadowane POI",
+    "radius": "Promień",
+    "applyFilter": "Znajdź sklepy w promieniu",
+    "filtering": "Wyszukiwanie...",
+    "noValidPois": "Nie znaleziono prawidłowych POI",
+    "poisLoaded": "Załadowano {{count}} POI",
+    "parseError": "Błąd parsowania pliku",
+    "noPoisSelected": "Nie wybrano POI",
+    "noStoresFound": "Nie znaleziono sklepów w promieniu",
+    "storesFound": "Znaleziono {{count}} sklepów",
+    "filterError": "Błąd filtrowania",
+    "resultFound": "Znaleziono {{count}} sklepów w promieniu {{radius}} km od {{pois}} POI",
+    "csvExample": "Przykład CSV",
+    "activeFilter": "Filtr POI aktywny",
+    "clearFilter": "Wyczyść filtr",
+    "poiFilterForLineItem": "Filtr POI do wyboru sklepów"
   }
 }

@@ -9,8 +9,9 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
 import { getStores, getCountries, deleteStore, getNetworks, getScreenPackages, createScreenPackage, updateScreenPackage, deleteScreenPackage } from '../services/api';
 import { toast } from 'sonner';
-import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save, Upload } from 'lucide-react';
+import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save, Upload, Target, X } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
+import POIFilter from '../components/POIFilter';
 import * as XLSX from 'xlsx';
 
 const StoresPage = () => {
@@ -26,6 +27,11 @@ const StoresPage = () => {
   const [filterPackage, setFilterPackage] = useState('all');
   const [filterCity, setFilterCity] = useState('');
   const [selectedStores, setSelectedStores] = useState(new Set());
+  
+  // POI Filter state
+  const [showPOIFilter, setShowPOIFilter] = useState(false);
+  const [poiFilteredStores, setPoiFilteredStores] = useState(null);
+  const [poiInfo, setPoiInfo] = useState(null);
   
   // Package dialog state
   const [packageDialogOpen, setPackageDialogOpen] = useState(false);
@@ -116,8 +122,27 @@ const StoresPage = () => {
       matchesPackage = pkg ? pkg.store_ids.includes(store.id) : true;
     }
     
-    return matchesSearch && matchesNetwork && matchesPackage;
+    // Filter by POI if active
+    let matchesPOI = true;
+    if (poiFilteredStores !== null) {
+      matchesPOI = poiFilteredStores.some(s => s.id === store.id);
+    }
+    
+    return matchesSearch && matchesNetwork && matchesPackage && matchesPOI;
   });
+
+  // Handle POI filter results
+  const handlePOIStoresFiltered = (filteredStores, storePoiInfo) => {
+    setPoiFilteredStores(filteredStores);
+    setPoiInfo(storePoiInfo);
+    // Auto-select the filtered stores
+    setSelectedStores(new Set(filteredStores.map(s => s.id)));
+  };
+
+  const clearPOIFilter = () => {
+    setPoiFilteredStores(null);
+    setPoiInfo(null);
+  };
 
   // Get unique networks from loaded stores for filter dropdown
   const uniqueNetworks = [...new Set(stores.map(s => s.network).filter(Boolean))].sort();
@@ -363,6 +388,18 @@ const StoresPage = () => {
         </div>
         {/* Download Buttons */}
         <div className="flex gap-2 flex-wrap">
+          {/* POI Filter Button */}
+          <Button
+            onClick={() => setShowPOIFilter(!showPOIFilter)}
+            variant={showPOIFilter ? "default" : "outline"}
+            className={showPOIFilter 
+              ? "rounded-sm bg-[#DF0000] hover:bg-[#B30000] text-white" 
+              : "rounded-sm border-[#DF0000] text-[#DF0000] hover:bg-[#DF0000] hover:text-white"}
+            data-testid="poi-filter-toggle-btn"
+          >
+            <Target className="w-4 h-4 mr-2" />
+            {t('poi.title', 'POI Umkreis')}
+          </Button>
           {/* Upload CSV/Excel to select stores */}
           <label className="cursor-pointer">
             <input
@@ -521,6 +558,44 @@ const StoresPage = () => {
                   </Button>
                 </div>
               ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* POI Filter Panel */}
+      {showPOIFilter && (
+        <POIFilter
+          onStoresFiltered={handlePOIStoresFiltered}
+          countryId={filterCountry !== 'all' ? filterCountry : null}
+          onClose={() => {
+            setShowPOIFilter(false);
+            clearPOIFilter();
+          }}
+          className="mb-0"
+        />
+      )}
+
+      {/* Active POI Filter Indicator */}
+      {poiFilteredStores !== null && (
+        <Card className="border-[#DF0000]/30 rounded-sm shadow-sm bg-[#FEF2F2]">
+          <CardContent className="p-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#DF0000]">
+                <Target className="w-4 h-4" />
+                <span className="text-sm font-medium">
+                  {t('poi.activeFilter', 'POI-Filter aktiv')}: {poiFilteredStores.length} {t('stores.stores', 'Stores')}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearPOIFilter}
+                className="h-6 text-xs text-[#DF0000] hover:bg-[#DF0000]/10"
+              >
+                <X className="w-3 h-3 mr-1" />
+                {t('poi.clearFilter', 'Filter aufheben')}
+              </Button>
             </div>
           </CardContent>
         </Card>

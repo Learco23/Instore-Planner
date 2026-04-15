@@ -263,5 +263,26 @@
       "admin": "Full access including Admin area"
     },
     "role": "Role"
+  },
+  "poi": {
+    "title": "POI Radius Search",
+    "uploadCsv": "Upload POI list (CSV)",
+    "csvFormat": "Format: Name, Lat, Lng",
+    "loadedPois": "Loaded POIs",
+    "radius": "Radius",
+    "applyFilter": "Find stores within radius",
+    "filtering": "Searching...",
+    "noValidPois": "No valid POIs found",
+    "poisLoaded": "{{count}} POIs loaded",
+    "parseError": "Error parsing file",
+    "noPoisSelected": "No POIs selected",
+    "noStoresFound": "No stores found within radius",
+    "storesFound": "{{count}} stores found",
+    "filterError": "Error filtering",
+    "resultFound": "{{count}} stores found within {{radius}} km radius of {{pois}} POIs",
+    "csvExample": "CSV Example",
+    "activeFilter": "POI filter active",
+    "clearFilter": "Clear filter",
+    "poiFilterForLineItem": "POI filter for store selection"
   }
 }

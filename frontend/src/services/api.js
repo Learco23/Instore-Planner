@@ -27,6 +27,7 @@ export const createStore = (data) => axios.post(`${API}/stores`, data);
 export const deleteStore = (id) => axios.delete(`${API}/stores/${id}`);
 export const filterStores = (data) => axios.post(`${API}/stores/filter`, data);
 export const getStoreOptions = (params) => axios.get(`${API}/stores/options`, { params });
+export const filterStoresByPOI = (data) => axios.post(`${API}/stores/filter-by-poi`, data);
 
 // Customers
 export const getCustomers = () => axios.get(`${API}/customers`);
@@ -199,7 +200,7 @@ export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
 export default {
   login, register, getMe,
   getCountries, createCountry, deleteCountry,
-  getStores, createStore, deleteStore, filterStores, getStoreOptions,
+  getStores, createStore, deleteStore, filterStores, getStoreOptions, filterStoresByPOI,
   getCustomers, createCustomer, deleteCustomer,
   getCampaigns, getCampaign, createCampaign, updateCampaign, deleteCampaign,
   getLineItems, getLineItem, createLineItem, updateLineItem, deleteLineItem,

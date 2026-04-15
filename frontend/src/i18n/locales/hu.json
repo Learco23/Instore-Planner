@@ -250,5 +250,26 @@
       "admin": "Teljes hozzáférés, beleértve az Admin területet"
     },
     "role": "Szerep"
+  },
+  "poi": {
+    "title": "POI Sugár Keresés",
+    "uploadCsv": "POI lista feltöltése (CSV)",
+    "csvFormat": "Formátum: Név, Lat, Lng",
+    "loadedPois": "Betöltött POI-k",
+    "radius": "Sugár",
+    "applyFilter": "Üzletek keresése a sugárban",
+    "filtering": "Keresés...",
+    "noValidPois": "Nem találhatók érvényes POI-k",
+    "poisLoaded": "{{count}} POI betöltve",
+    "parseError": "Hiba a fájl elemzésekor",
+    "noPoisSelected": "Nincsenek kiválasztott POI-k",
+    "noStoresFound": "Nem találhatók üzletek a sugárban",
+    "storesFound": "{{count}} üzlet található",
+    "filterError": "Hiba a szűréskor",
+    "resultFound": "{{count}} üzlet található {{radius}} km sugarú körzetben {{pois}} POI-tól",
+    "csvExample": "CSV Példa",
+    "activeFilter": "POI szűrő aktív",
+    "clearFilter": "Szűrő törlése",
+    "poiFilterForLineItem": "POI szűrő az üzlet kiválasztásához"
   }
 }
