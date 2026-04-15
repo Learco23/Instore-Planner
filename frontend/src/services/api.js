@@ -93,6 +93,7 @@ export const getForecastSummary = (params) => axios.get(`${API}/forecast/summary
 export const getForecastTimeSeries = (params) => axios.get(`${API}/forecast/time-series`, { params });
 export const getForecastHeatmap = (params) => axios.get(`${API}/forecast/heatmap`, { params });
 export const getCountryComparison = () => axios.get(`${API}/forecast/country-comparison`);
+export const getForecastFilterOptions = (params) => axios.get(`${API}/forecast/filter-options`, { params });
 
 // Import
 export const importStores = (file) => {
@@ -207,7 +208,7 @@ export default {
   getSeasonRules, createSeasonRule, deleteSeasonRule,
   getLoopSettings, createLoopSettings,
   previewPricing,
-  getForecastSummary, getForecastTimeSeries, getForecastHeatmap, getCountryComparison,
+  getForecastSummary, getForecastTimeSeries, getForecastHeatmap, getCountryComparison, getForecastFilterOptions,
   importStores, importStoresCsvSelection,
   exportCampaign, exportInventory,
   syncToSalesforce,

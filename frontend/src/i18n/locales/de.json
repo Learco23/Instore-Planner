@@ -97,12 +97,19 @@
     "allCountries": "Alle Länder",
     "cpmOverview": "CPM-Übersicht",
     "mixedCpm": "Misch-CPM",
+    "calculatedCpm": "Berechneter CPM",
+    "baseCpm": "Basis-CPM",
+    "timeSurcharge": "Zeit-Aufschlag",
+    "storeSurcharge": "Store-Aufschlag",
     "surcharges": "Aufschläge",
     "selectableSurcharges": "Wählbare Aufschläge",
     "calculationMode": "Berechnungsmodus",
     "automatic": "Automatisch",
     "targetBudget": "Zielbudget",
-    "manualFrequency": "Manuelle Frequenz"
+    "manualFrequency": "Manuelle Frequenz",
+    "targetSov": "Ziel-SOV (Share of Voice)",
+    "screenPackage": "Screen-Paket",
+    "selectPackage": "Paket wählen..."
   },
   "admin": {
     "title": "Admin Panel",
@@ -144,7 +151,25 @@
     "heatmap": "Auslastungs-Heatmap",
     "hoursStores": "Stunden × Stores",
     "allCities": "Alle Städte",
-    "noData": "Keine Daten verfügbar"
+    "noData": "Keine Daten verfügbar",
+    "filters": "Filter",
+    "country": "Land",
+    "state": "Bundesland",
+    "city": "Stadt",
+    "allCountries": "Alle Länder",
+    "allStates": "Alle Bundesländer",
+    "from": "Von",
+    "to": "Bis",
+    "resetFilters": "Filter zurücksetzen",
+    "refresh": "Aktualisieren",
+    "storeAvailability": "Verfügbarkeit pro Store",
+    "clickToExpand": "Klicken zum Aufklappen",
+    "legend": "Legende",
+    "available": "Verfügbar",
+    "limited": "Begrenzt",
+    "full": "Ausgebucht",
+    "booked": "Gebucht",
+    "reserved": "Reserviert"
   },
   "stores": {
     "title": "Stores",
@@ -161,7 +186,18 @@
     "deleteConfirm": "Diesen Store wirklich löschen?",
     "deleted": "Store gelöscht",
     "loadError": "Stores konnten nicht geladen werden",
-    "deleteError": "Store konnte nicht gelöscht werden"
+    "deleteError": "Store konnte nicht gelöscht werden",
+    "selectAll": "Alle auswählen",
+    "deselectAll": "Auswahl aufheben",
+    "selected": "ausgewählt",
+    "downloadSelected": "Ausgewählte herunterladen",
+    "downloadFiltered": "Gefilterte exportieren",
+    "createPackage": "Paket erstellen",
+    "screenPackages": "Screen-Pakete",
+    "packageName": "Paketname",
+    "packageDescription": "Beschreibung",
+    "csvUpload": "CSV-Auswahl",
+    "uploadCsv": "CSV hochladen"
   },
   "users": {
     "title": "Benutzer",
@@ -169,7 +205,21 @@
     "email": "E-Mail",
     "createdAt": "Erstellt am",
     "deleteUser": "Benutzer löschen",
-    "noUsers": "Keine Benutzer gefunden"
+    "noUsers": "Keine Benutzer gefunden",
+    "role": "Rolle",
+    "roles": {
+      "read": "Nur Lesen",
+      "readwrite": "Lesen & Schreiben",
+      "admin": "Admin"
+    },
+    "roleDescription": {
+      "read": "Kann Daten ansehen, aber nichts bearbeiten",
+      "readwrite": "Kann Kampagnen erstellen und bearbeiten",
+      "admin": "Voller Zugriff inkl. Admin-Bereich"
+    },
+    "roleUpdated": "Rolle aktualisiert",
+    "accessDenied": "Zugriff verweigert",
+    "noPermission": "Sie haben keine Berechtigung für den Admin-Bereich"
   },
   "common": {
     "actions": "Aktionen",

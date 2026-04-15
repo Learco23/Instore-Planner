@@ -1,421 +1,546 @@
-import React, { useState, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { getForecastSummary, getForecastTimeSeries, getForecastHeatmap, getCountryComparison, getCountries, getStores } from '../services/api';
-import { toast } from 'sonner';
-import { BarChart3, TrendingUp, Clock, MapPin, Globe2, DollarSign, Eye, Percent } from 'lucide-react';
+import { Input } from '../components/ui/input';
+import { useTranslation } from 'react-i18next';
 import { 
-  LineChart, 
-  Line, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell
-} from 'recharts';
+  getForecastSummary, 
+  getForecastHeatmap, 
+  getForecastFilterOptions,
+  getCountries
+} from '../services/api';
+import { toast } from 'sonner';
+import { 
+  BarChart3,
+  TrendingUp,
+  Package,
+  DollarSign,
+  Loader2,
+  ChevronDown,
+  ChevronRight,
+  Calendar,
+  MapPin,
+  Building2,
+  Filter,
+  RefreshCw
+} from 'lucide-react';
 
 const ForecastPage = () => {
   const { t } = useTranslation();
-  const [countries, setCountries] = useState([]);
-  const [stores, setStores] = useState([]);
-  const [summary, setSummary] = useState(null);
-  const [timeSeries, setTimeSeries] = useState([]);
-  const [heatmap, setHeatmap] = useState([]);
-  const [countryComparison, setCountryComparison] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState(null);
+  const [heatmapData, setHeatmapData] = useState([]);
+  const [expandedStores, setExpandedStores] = useState({});
   
-  // Filters
-  const [filterCountry, setFilterCountry] = useState('all');
-  const [filterCity, setFilterCity] = useState('all');
+  // Filter states
+  const [countries, setCountries] = useState([]);
+  const [states, setStates] = useState([]);
+  const [cities, setCities] = useState([]);
+  
+  // Selected filters
+  const [selectedCountry, setSelectedCountry] = useState('all');
+  const [selectedState, setSelectedState] = useState('all');
+  const [selectedCity, setSelectedCity] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
+  // Load initial data
   useEffect(() => {
-    fetchInitialData();
+    loadCountries();
   }, []);
 
-  useEffect(() => {
-    fetchForecastData();
-  }, [filterCountry, filterCity]);
-
-  const fetchInitialData = async () => {
+  const loadCountries = async () => {
     try {
-      const [countriesRes, storesRes] = await Promise.all([
-        getCountries(),
-        getStores()
-      ]);
-      setCountries(countriesRes.data);
-      setStores(storesRes.data);
+      const res = await getCountries();
+      setCountries(res.data);
     } catch (error) {
-      toast.error('Failed to load initial data');
+      console.error('Error loading countries:', error);
     }
   };
 
-  const fetchForecastData = async () => {
-    setLoading(true);
+  // Load filter options when country changes
+  useEffect(() => {
+    loadFilterOptions();
+  }, [selectedCountry]);
+
+  const loadFilterOptions = async () => {
     try {
       const params = {};
-      if (filterCountry && filterCountry !== 'all') params.country_id = filterCountry;
-      if (filterCity && filterCity !== 'all') params.city = filterCity;
-
-      const [summaryRes, timeSeriesRes, heatmapRes, comparisonRes] = await Promise.all([
-        getForecastSummary(params),
-        getForecastTimeSeries(params),
-        getForecastHeatmap(params),
-        getCountryComparison()
-      ]);
-
-      setSummary(summaryRes.data);
-      setTimeSeries(timeSeriesRes.data);
-      setHeatmap(heatmapRes.data);
-      setCountryComparison(comparisonRes.data);
+      if (selectedCountry && selectedCountry !== 'all') {
+        params.country_id = selectedCountry;
+      }
+      const res = await getForecastFilterOptions(params);
+      setStates(res.data.states || []);
+      setCities(res.data.cities || []);
+      
+      // Reset state/city if they're no longer valid
+      if (selectedState !== 'all' && !res.data.states.includes(selectedState)) {
+        setSelectedState('all');
+      }
+      if (selectedCity !== 'all' && !res.data.cities.includes(selectedCity)) {
+        setSelectedCity('all');
+      }
     } catch (error) {
-      toast.error('Failed to load forecast data');
+      console.error('Error loading filter options:', error);
+    }
+  };
+
+  // Load states when state filter changes
+  useEffect(() => {
+    if (selectedState !== 'all') {
+      loadCitiesForState();
+    }
+  }, [selectedState]);
+
+  const loadCitiesForState = async () => {
+    try {
+      const params = {};
+      if (selectedCountry && selectedCountry !== 'all') {
+        params.country_id = selectedCountry;
+      }
+      if (selectedState && selectedState !== 'all') {
+        params.state = selectedState;
+      }
+      const res = await getForecastFilterOptions(params);
+      setCities(res.data.cities || []);
+      
+      if (selectedCity !== 'all' && !res.data.cities.includes(selectedCity)) {
+        setSelectedCity('all');
+      }
+    } catch (error) {
+      console.error('Error loading cities:', error);
+    }
+  };
+
+  // Load forecast data when filters change
+  const loadForecastData = useCallback(async () => {
+    try {
+      setLoading(true);
+      
+      const params = {};
+      if (selectedCountry && selectedCountry !== 'all') params.country_id = selectedCountry;
+      if (selectedState && selectedState !== 'all') params.state = selectedState;
+      if (selectedCity && selectedCity !== 'all') params.city = selectedCity;
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
+      
+      const [summaryRes, heatmapRes] = await Promise.all([
+        getForecastSummary(params),
+        getForecastHeatmap(params)
+      ]);
+      
+      setSummary(summaryRes.data);
+      setHeatmapData(heatmapRes.data);
+    } catch (error) {
+      toast.error('Fehler beim Laden der Forecast-Daten');
+      console.error(error);
     } finally {
       setLoading(false);
     }
+  }, [selectedCountry, selectedState, selectedCity, startDate, endDate]);
+
+  useEffect(() => {
+    loadForecastData();
+  }, [loadForecastData]);
+
+  const toggleStoreExpand = (storeId) => {
+    setExpandedStores(prev => ({
+      ...prev,
+      [storeId]: !prev[storeId]
+    }));
   };
 
-  // Get unique cities
-  const cities = [...new Set(stores.map(s => s.city))].sort();
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'available': return 'bg-green-500';
+      case 'limited': return 'bg-yellow-500';
+      case 'full': return 'bg-red-500';
+      default: return 'bg-gray-300';
+    }
+  };
 
-  const StatCard = ({ title, value, icon: Icon, color, suffix = '', prefix = '' }) => (
-    <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#5E6470] mb-1">{title}</p>
-            <p className="text-2xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-              {loading ? '-' : `${prefix}${value?.toLocaleString()}${suffix}`}
-            </p>
-          </div>
-          <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${color}`}>
-            <Icon className="w-5 h-5" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
+  const getStatusBgColor = (status) => {
+    switch (status) {
+      case 'available': return 'bg-green-50 border-green-200';
+      case 'limited': return 'bg-yellow-50 border-yellow-200';
+      case 'full': return 'bg-red-50 border-red-200';
+      default: return 'bg-gray-50 border-gray-200';
+    }
+  };
+
+  const formatNumber = (num) => {
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
+    if (num >= 1000) return `${(num / 1000).toFixed(0)}K`;
+    return num?.toLocaleString('de-DE') || '0';
+  };
+
+  const formatCurrency = (num) => {
+    return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(num || 0);
+  };
+
+  const resetFilters = () => {
+    setSelectedCountry('all');
+    setSelectedState('all');
+    setSelectedCity('all');
+    setStartDate('');
+    setEndDate('');
+  };
+
+  if (loading && !summary) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-8 h-8 animate-spin text-[#DF0000]" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6" data-testid="forecast-page">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-            {t('forecast.title')}
+          <h1 className="text-2xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
+            {t('forecast.title', 'Inventar Forecast')}
           </h1>
-          <p className="text-sm text-[#5E6470] mt-1">{t('forecast.subtitle', 'Inventar-Verfügbarkeit und Umsatzpotenzial')}</p>
+          <p className="text-sm text-[#5E6470] mt-1">
+            Gebuchte & reservierte Kampagnen - Verfügbarkeit nach Store/Tag/Stunde
+          </p>
         </div>
+        <Button 
+          onClick={loadForecastData} 
+          variant="outline" 
+          size="sm"
+          disabled={loading}
+          data-testid="refresh-forecast-btn"
+        >
+          <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          Aktualisieren
+        </Button>
       </div>
 
       {/* Filters */}
       <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
-        <CardContent className="p-4">
-          <div className="flex flex-wrap gap-4">
-            <Select value={filterCountry} onValueChange={setFilterCountry}>
-              <SelectTrigger className="w-[180px] rounded-sm border-[#E5E7EB]" data-testid="forecast-country-filter">
-                <SelectValue placeholder={t('lineItem.allCountries')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t('lineItem.allCountries')}</SelectItem>
-                {countries.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={filterCity} onValueChange={setFilterCity}>
-              <SelectTrigger className="w-[180px] rounded-sm border-[#E5E7EB]" data-testid="forecast-city-filter">
-                <SelectValue placeholder={t('forecast.allCities', 'Alle Städte')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t('forecast.allCities', 'Alle Städte')}</SelectItem>
-                {cities.map((city) => (
-                  <SelectItem key={city} value={city}>{city}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Filter className="w-4 h-4" />
+            Filter
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            {/* Country Filter */}
+            <div>
+              <label className="text-xs font-medium text-[#5E6470] mb-1.5 block">Land</label>
+              <Select value={selectedCountry} onValueChange={setSelectedCountry}>
+                <SelectTrigger className="h-9" data-testid="country-filter">
+                  <SelectValue placeholder="Alle Länder" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Alle Länder</SelectItem>
+                  {countries.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* State Filter - Cascading */}
+            <div>
+              <label className="text-xs font-medium text-[#5E6470] mb-1.5 block">Bundesland</label>
+              <Select 
+                value={selectedState} 
+                onValueChange={setSelectedState}
+                disabled={selectedCountry === 'all'}
+              >
+                <SelectTrigger className="h-9" data-testid="state-filter">
+                  <SelectValue placeholder="Alle Bundesländer" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Alle Bundesländer</SelectItem>
+                  {states.map(s => (
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* City Filter - Cascading */}
+            <div>
+              <label className="text-xs font-medium text-[#5E6470] mb-1.5 block">Stadt</label>
+              <Select 
+                value={selectedCity} 
+                onValueChange={setSelectedCity}
+                disabled={selectedCountry === 'all' && selectedState === 'all'}
+              >
+                <SelectTrigger className="h-9" data-testid="city-filter">
+                  <SelectValue placeholder="Alle Städte" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Alle Städte</SelectItem>
+                  {cities.map(c => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Start Date */}
+            <div>
+              <label className="text-xs font-medium text-[#5E6470] mb-1.5 block">Von</label>
+              <Input 
+                type="date" 
+                value={startDate} 
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-9"
+                data-testid="start-date-filter"
+              />
+            </div>
+
+            {/* End Date */}
+            <div>
+              <label className="text-xs font-medium text-[#5E6470] mb-1.5 block">Bis</label>
+              <Input 
+                type="date" 
+                value={endDate} 
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-9"
+                data-testid="end-date-filter"
+              />
+            </div>
+
+            {/* Reset Button */}
+            <div className="flex items-end">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={resetFilters}
+                className="h-9 text-[#5E6470]"
+                data-testid="reset-filters-btn"
+              >
+                Filter zurücksetzen
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard 
-          title={t('forecast.totalInventory', 'Inventar Gesamt')} 
-          value={summary?.total_inventory || 0} 
-          icon={BarChart3} 
-          color="bg-[#0055FF]/10 text-[#0055FF]"
-          suffix=" slots"
-        />
-        <StatCard 
-          title={t('forecast.bookedInventory')} 
-          value={summary?.booked_inventory || 0} 
-          icon={Clock} 
-          color="bg-[#10B981]/10 text-[#10B981]"
-          suffix=" slots"
-        />
-        <StatCard 
-          title={t('forecast.fillRate')} 
-          value={summary?.fill_rate || 0} 
-          icon={Percent} 
-          color="bg-[#F59E0B]/10 text-[#F59E0B]"
-          suffix="%"
-        />
-        <StatCard 
-          title={t('forecast.revenuePotential', 'Umsatzpotenzial')} 
-          value={summary?.revenue_potential || 0} 
-          icon={DollarSign} 
-          color="bg-[#DF0000]/10 text-[#DF0000]"
-          prefix="€"
-        />
-      </div>
-
-      {/* Additional Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard 
-          title={t('forecast.reservedInventory')} 
-          value={summary?.reserved_inventory || 0} 
-          icon={Clock} 
-          color="bg-[#8B5CF6]/10 text-[#8B5CF6]"
-          suffix=" slots"
-        />
-        <StatCard 
-          title={t('forecast.remainingInventory')} 
-          value={summary?.remaining_inventory || 0} 
-          icon={Eye} 
-          color="bg-[#EC4899]/10 text-[#EC4899]"
-          suffix=" slots"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Time Series Chart */}
-        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-              {t('forecast.fillRateTrend', 'Auslastungs- & Umsatztrend')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-[300px] flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#DF0000]"></div>
+      {summary && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-[#5E6470]">Gesamt Inventar</p>
+                  <p className="text-2xl font-bold text-[#0A0A0A]">{formatNumber(summary.total_inventory)}</p>
+                  <p className="text-xs text-[#5E6470]">{summary.stores_count} Stores</p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
+                  <Package className="w-5 h-5 text-blue-600" />
+                </div>
               </div>
-            ) : timeSeries.length === 0 ? (
-              <div className="h-[300px] flex items-center justify-center text-[#5E6470]">
-                <TrendingUp className="w-12 h-12 opacity-50" />
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={timeSeries.slice(0, 14)}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis 
-                    dataKey="date" 
-                    tick={{ fontSize: 10, fill: '#5E6470' }}
-                    tickFormatter={(v) => v.slice(5)}
-                  />
-                  <YAxis 
-                    yAxisId="left"
-                    tick={{ fontSize: 10, fill: '#5E6470' }}
-                    tickFormatter={(v) => `${v}%`}
-                  />
-                  <YAxis 
-                    yAxisId="right"
-                    orientation="right"
-                    tick={{ fontSize: 10, fill: '#5E6470' }}
-                    tickFormatter={(v) => `€${v}`}
-                  />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: '#fff', 
-                      border: '1px solid #E5E7EB',
-                      borderRadius: '2px',
-                      fontSize: '12px'
-                    }}
-                  />
-                  <Line 
-                    yAxisId="left"
-                    type="monotone" 
-                    dataKey="fill_rate" 
-                    stroke="#DF0000" 
-                    strokeWidth={2}
-                    dot={false}
-                    name="Fill Rate (%)"
-                  />
-                  <Line 
-                    yAxisId="right"
-                    type="monotone" 
-                    dataKey="revenue" 
-                    stroke="#0055FF" 
-                    strokeWidth={2}
-                    dot={false}
-                    name="Revenue (€)"
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
-        {/* Country Comparison */}
-        <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-              {t('forecast.countryComparison')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-[300px] flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#DF0000]"></div>
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-[#5E6470]">Gebucht</p>
+                  <p className="text-2xl font-bold text-green-600">{formatNumber(summary.booked_inventory)}</p>
+                  <p className="text-xs text-green-600">{formatCurrency(summary.revenue_booked)}</p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center">
+                  <TrendingUp className="w-5 h-5 text-green-600" />
+                </div>
               </div>
-            ) : countryComparison.length === 0 ? (
-              <div className="h-[300px] flex items-center justify-center text-[#5E6470]">
-                <Globe2 className="w-12 h-12 opacity-50" />
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={countryComparison} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" horizontal={false} />
-                  <XAxis 
-                    type="number"
-                    tick={{ fontSize: 10, fill: '#5E6470' }}
-                    tickFormatter={(v) => `${v}%`}
-                  />
-                  <YAxis 
-                    type="category"
-                    dataKey="country" 
-                    tick={{ fontSize: 11, fill: '#0A0A0A' }}
-                    width={80}
-                  />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: '#fff', 
-                      border: '1px solid #E5E7EB',
-                      borderRadius: '2px',
-                      fontSize: '12px'
-                    }}
-                    formatter={(value) => [`${value}%`, 'Fill Rate']}
-                  />
-                  <Bar dataKey="fill_rate" name="Fill Rate">
-                    {countryComparison.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill_rate > 70 ? '#10B981' : entry.fill_rate > 50 ? '#F59E0B' : '#DF0000'} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
 
-      {/* Heatmap */}
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-[#5E6470]">Reserviert</p>
+                  <p className="text-2xl font-bold text-yellow-600">{formatNumber(summary.reserved_inventory)}</p>
+                  <p className="text-xs text-yellow-600">{formatCurrency(summary.revenue_reserved)}</p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-yellow-50 flex items-center justify-center">
+                  <Calendar className="w-5 h-5 text-yellow-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-[#5E6470]">Fillrate</p>
+                  <p className="text-2xl font-bold text-[#DF0000]">{summary.fill_rate}%</p>
+                  <p className="text-xs text-[#5E6470]">{formatNumber(summary.remaining_inventory)} verfügbar</p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">
+                  <BarChart3 className="w-5 h-5 text-[#DF0000]" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Legend */}
+      <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
+        <CardContent className="py-3 px-4">
+          <div className="flex items-center gap-6 text-xs">
+            <span className="font-medium text-[#5E6470]">Legende:</span>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded bg-green-500"></div>
+              <span>Verfügbar (&lt;50%)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded bg-yellow-500"></div>
+              <span>Begrenzt (50-80%)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded bg-red-500"></div>
+              <span>Ausgebucht (&gt;80%)</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Store Heatmap - Expandable */}
       <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg font-semibold" style={{ fontFamily: 'Manrope' }}>
-            {t('forecast.heatmap')} ({t('forecast.hoursStores', 'Stunden × Stores')})
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <MapPin className="w-4 h-4" />
+            Verfügbarkeit pro Store
+            <span className="text-xs font-normal text-[#5E6470] ml-2">
+              (Klicken zum Aufklappen)
+            </span>
           </CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="h-[400px] flex items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#DF0000]"></div>
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-[#DF0000]" />
             </div>
-          ) : heatmap.length === 0 ? (
-            <div className="h-[400px] flex items-center justify-center text-[#5E6470]">
-              <BarChart3 className="w-12 h-12 opacity-50" />
-              <p className="ml-3">{t('forecast.noData')}</p>
+          ) : heatmapData.length === 0 ? (
+            <div className="text-center py-12 text-[#5E6470]">
+              <Building2 className="w-12 h-12 mx-auto mb-4 opacity-30" />
+              <p>Keine Store-Daten für die ausgewählten Filter</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <HeatmapGrid data={heatmap} />
+            <div className="space-y-2">
+              {heatmapData.map((store) => {
+                const isExpanded = expandedStores[store.store_id];
+                const fillColor = store.overall_fill_rate < 50 ? 'text-green-600' : 
+                                  store.overall_fill_rate < 80 ? 'text-yellow-600' : 'text-red-600';
+                
+                return (
+                  <div 
+                    key={store.store_id} 
+                    className="border border-[#E5E7EB] rounded-sm overflow-hidden"
+                    data-testid={`store-row-${store.store_id}`}
+                  >
+                    {/* Store Header - Clickable */}
+                    <div 
+                      className="flex items-center justify-between p-3 bg-[#F9FAFB] cursor-pointer hover:bg-[#F3F4F6] transition-colors"
+                      onClick={() => toggleStoreExpand(store.store_id)}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="text-[#5E6470]">
+                          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        </div>
+                        <div>
+                          <p className="font-medium text-[#0A0A0A]">{store.store_name}</p>
+                          <p className="text-xs text-[#5E6470]">
+                            {store.city}{store.state ? `, ${store.state}` : ''} • {store.brand}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4 text-sm">
+                        <div className="text-right">
+                          <p className="text-xs text-[#5E6470]">Gebucht</p>
+                          <p className="font-medium text-green-600">{store.total_booked?.toFixed(0) || 0}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-[#5E6470]">Reserviert</p>
+                          <p className="font-medium text-yellow-600">{store.total_reserved?.toFixed(0) || 0}</p>
+                        </div>
+                        <div className="text-right min-w-[70px]">
+                          <p className="text-xs text-[#5E6470]">Fillrate</p>
+                          <p className={`font-bold ${fillColor}`}>{store.overall_fill_rate}%</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Expanded Day/Hour Matrix */}
+                    {isExpanded && (
+                      <div className="p-4 bg-white border-t border-[#E5E7EB]">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr>
+                                <th className="text-left py-2 px-2 font-medium text-[#5E6470] w-16">Tag</th>
+                                {store.days[0]?.hours.map((h) => (
+                                  <th key={h.hour} className="text-center py-2 px-1 font-medium text-[#5E6470] min-w-[45px]">
+                                    {h.hour}:00
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {store.days.map((day) => (
+                                <tr key={day.day} className="border-t border-[#E5E7EB]">
+                                  <td className="py-2 px-2 font-medium text-[#0A0A0A]">{day.day_name}</td>
+                                  {day.hours.map((hourData) => (
+                                    <td 
+                                      key={hourData.hour} 
+                                      className="py-1 px-1"
+                                      title={`${hourData.fill_rate}% belegt | Gebucht: ${hourData.booked_slots} | Reserviert: ${hourData.reserved_slots}`}
+                                    >
+                                      <div className={`
+                                        text-center py-1 px-1 rounded text-[10px] font-medium border
+                                        ${getStatusBgColor(hourData.status)}
+                                      `}>
+                                        <div className={`w-2 h-2 rounded-full mx-auto mb-0.5 ${getStatusColor(hourData.status)}`}></div>
+                                        {hourData.fill_rate}%
+                                      </div>
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        
+                        {/* Store Details */}
+                        <div className="mt-4 pt-3 border-t border-[#E5E7EB] grid grid-cols-3 gap-4 text-xs">
+                          <div>
+                            <p className="text-[#5E6470]">Wöchentliche Impressions</p>
+                            <p className="font-medium text-[#0A0A0A]">{formatNumber(store.weekly_impressions)}</p>
+                          </div>
+                          <div>
+                            <p className="text-[#5E6470]">Gesamt Gebucht</p>
+                            <p className="font-medium text-green-600">{store.total_booked?.toFixed(0) || 0} Slots</p>
+                          </div>
+                          <div>
+                            <p className="text-[#5E6470]">Gesamt Reserviert</p>
+                            <p className="font-medium text-yellow-600">{store.total_reserved?.toFixed(0) || 0} Slots</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </CardContent>
       </Card>
-    </div>
-  );
-};
-
-// Heatmap Grid Component
-const HeatmapGrid = ({ data }) => {
-  // Get unique stores and hours
-  const stores = [...new Set(data.map(d => d.store))];
-  const hours = [...new Set(data.map(d => d.hour))].sort((a, b) => a - b);
-
-  // Create data matrix
-  const getColor = (fillRate) => {
-    if (fillRate >= 80) return 'bg-[#DF0000]';
-    if (fillRate >= 60) return 'bg-[#F59E0B]';
-    if (fillRate >= 40) return 'bg-[#10B981]';
-    return 'bg-[#E5E7EB]';
-  };
-
-  const getValue = (store, hour) => {
-    const item = data.find(d => d.store === store && d.hour === hour);
-    return item?.fill_rate || 0;
-  };
-
-  if (stores.length === 0 || hours.length === 0) {
-    return <p className="text-center py-8 text-[#5E6470]">No heatmap data available</p>;
-  }
-
-  return (
-    <div className="min-w-[600px]">
-      {/* Header row */}
-      <div className="flex mb-2">
-        <div className="w-32 flex-shrink-0"></div>
-        {hours.map(hour => (
-          <div key={hour} className="w-10 text-center text-xs text-[#5E6470]">
-            {hour}:00
-          </div>
-        ))}
-      </div>
-      
-      {/* Data rows */}
-      {stores.slice(0, 15).map(store => (
-        <div key={store} className="flex mb-1 items-center">
-          <div className="w-32 flex-shrink-0 text-xs text-[#0A0A0A] truncate pr-2" title={store}>
-            {store}
-          </div>
-          {hours.map(hour => {
-            const value = getValue(store, hour);
-            return (
-              <div 
-                key={hour} 
-                className={`w-10 h-6 ${getColor(value)} rounded-sm mx-0.5 flex items-center justify-center`}
-                title={`${store} at ${hour}:00 - ${value}% fill rate`}
-              >
-                <span className="text-[9px] text-white font-medium">{value}</span>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-
-      {/* Legend */}
-      <div className="flex items-center gap-4 mt-4 pt-4 border-t border-[#E5E7EB]">
-        <span className="text-xs text-[#5E6470]">Fill Rate:</span>
-        <div className="flex items-center gap-1">
-          <div className="w-4 h-4 bg-[#E5E7EB] rounded-sm"></div>
-          <span className="text-xs text-[#5E6470]">&lt;40%</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="w-4 h-4 bg-[#10B981] rounded-sm"></div>
-          <span className="text-xs text-[#5E6470]">40-60%</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="w-4 h-4 bg-[#F59E0B] rounded-sm"></div>
-          <span className="text-xs text-[#5E6470]">60-80%</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="w-4 h-4 bg-[#DF0000] rounded-sm"></div>
-          <span className="text-xs text-[#5E6470]">&gt;80%</span>
-        </div>
-      </div>
     </div>
   );
 };

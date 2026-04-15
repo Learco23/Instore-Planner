@@ -20,21 +20,33 @@
   - API `/api/admin/users/{id}/role` zum Ändern von Rollen
   - Admin-Token akzeptiert jetzt auch User-Tokens mit Admin-Rolle
 
-### ✅ Reservierungs-Ablauf (Punkt aus Forecast-Diskussion)
+### ✅ Reservierungs-Ablauf (FERTIG)
 - **Automatischer Ablauf nach 7 Tagen:**
   - Reservierungen älter als 7 Tage werden automatisch auf "draft" (Geplant) zurückgesetzt
   - Prüfung beim Server-Start
   - Manueller Trigger via `/api/admin/expire-reservations`
 - **Inventar wird freigegeben** wenn Reservierung abläuft
 
-### 🔄 In Arbeit / Noch offen:
-- Punkt 2: Dynamischer CPM im Line Item anzeigen (P1)
-- Punkte 7-10: Forecast-Seite Überarbeitung (P0)
-  - Gebuchte UND reservierte Kampagnen anzeigen
-  - Kaskadierende Filter: Land → Bundesland → Stadt
-  - Zeitraum-Filter hinzufügen
-  - Heatmap pro Store aufklappbar (Tag/Stunde mit Ampelfarben)
-- Punkt 12: Fehlende Übersetzungen (P2)
+### ✅ Punkte 7-10 - Forecast-Seite Überarbeitung (FERTIG)
+- **Gebuchte UND reservierte Kampagnen** werden angezeigt
+- **Kaskadierende Filter:** Land → Bundesland → Stadt
+- **Zeitraum-Filter** (Von / Bis Datum)
+- **Heatmap pro Store aufklappbar:**
+  - Tag/Stunde Matrix (Mo-So × 08:00-20:00)
+  - Ampelfarben (Grün <50%, Gelb 50-80%, Rot >80%)
+  - Getrennte Anzeige von Gebucht/Reserviert
+
+### ✅ Punkt 2 - Dynamischer CPM Display (FERTIG)
+- **"Berechneter CPM"** wird im Line Item Dialog angezeigt
+- Basis-CPM + Zeit-Aufschlag + Store-Aufschlag + Wählbare Aufschläge
+- Aufschlüsselung der Komponenten sichtbar
+
+### ✅ Punkt 12 - Übersetzungen (FERTIG)
+- Neue i18n Einträge für:
+  - Rollen (users.roles.read/readwrite/admin)
+  - Forecast-Filter (forecast.filters/country/state/city)
+  - Screen-Pakete (stores.createPackage/packageName)
+  - Target-SOV (lineItem.targetSov)
 
 ---
 

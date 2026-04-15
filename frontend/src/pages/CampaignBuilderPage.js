@@ -320,6 +320,56 @@ const CampaignBuilderPage = () => {
     return weightedSum / totalStores;
   };
 
+  // Calculate Dynamic CPM with surcharges applied
+  const getDynamicCPM = () => {
+    let baseCpm = getMixedCPM();
+    if (!baseCpm) return null;
+    
+    // Get CPM settings for selected country
+    const selectedCountryIds = lineItemForm.filter_countries;
+    let timeSurcharge = 0;
+    let storeSurcharge = 0;
+    
+    if (selectedCountryIds.length > 0) {
+      const setting = cpmSettings.find(s => selectedCountryIds.includes(s.country_id));
+      if (setting) {
+        // Apply time surcharge if not all hours selected
+        const allHoursSelected = lineItemForm.selected_hours.length === 14; // 08:00 - 21:00
+        const allDaysSelected = lineItemForm.selected_days.length === 7;
+        if (!allHoursSelected || !allDaysSelected) {
+          timeSurcharge = setting.time_surcharge || 1.0;
+        }
+        
+        // Apply store surcharge if specific stores selected
+        if (lineItemForm.selected_stores.length > 0) {
+          storeSurcharge = setting.store_surcharge || 1.0;
+        }
+      }
+    }
+    
+    // Apply selectable surcharges
+    let selectableSurchargeTotal = 0;
+    if (lineItemForm.selected_surcharges && lineItemForm.selected_surcharges.length > 0) {
+      lineItemForm.selected_surcharges.forEach(surchargeId => {
+        const surcharge = availableSurcharges.find(s => s.id === surchargeId);
+        if (surcharge) {
+          selectableSurchargeTotal += surcharge.value || 0;
+        }
+      });
+    }
+    
+    // Calculate final CPM
+    const dynamicCpm = baseCpm + timeSurcharge + storeSurcharge + selectableSurchargeTotal;
+    
+    return {
+      base: baseCpm,
+      timeSurcharge,
+      storeSurcharge,
+      selectableSurcharges: selectableSurchargeTotal,
+      total: dynamicCpm
+    };
+  };
+
   const handleSaveCampaign = async () => {
     if (!campaign.name || !campaign.customer_id || !campaign.start_date || !campaign.end_date) {
       toast.error('Bitte alle Pflichtfelder ausfüllen');
@@ -1423,11 +1473,33 @@ const CampaignBuilderPage = () => {
                 {/* CPM Info Box - separate Anzeige der CPM-Werte */}
                 {lineItemForm.filter_countries.length > 0 && (
                   <div className="mt-2 p-3 bg-white border border-[#E5E7EB] rounded-sm">
+                    {/* Dynamic CPM Display - Shows calculated CPM with surcharges */}
+                    {getDynamicCPM() && (
+                      <div className="mb-3 pb-3 border-b border-[#E5E7EB]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#0A0A0A]">Berechneter CPM:</span>
+                          <span className="text-xl font-bold text-[#DF0000]" data-testid="dynamic-cpm-display">€{getDynamicCPM().total.toFixed(2)}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] mt-2 text-[#5E6470]">
+                          <span>Basis: €{getDynamicCPM().base.toFixed(2)}</span>
+                          {getDynamicCPM().timeSurcharge > 0 && (
+                            <span className="text-yellow-600">+ Zeit/Tag: €{getDynamicCPM().timeSurcharge.toFixed(2)}</span>
+                          )}
+                          {getDynamicCPM().storeSurcharge > 0 && (
+                            <span className="text-blue-600">+ Store-Auswahl: €{getDynamicCPM().storeSurcharge.toFixed(2)}</span>
+                          )}
+                          {getDynamicCPM().selectableSurcharges > 0 && (
+                            <span className="text-purple-600">+ Aufschläge: €{getDynamicCPM().selectableSurcharges.toFixed(2)}</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-[#5E6470]">CPM-ÜBERSICHT</span>
+                      <span className="text-xs font-semibold text-[#5E6470]">BASIS-CPM PRO LAND</span>
                       {lineItemForm.filter_countries.length > 1 && (
-                        <span className="text-sm font-bold text-[#DF0000]">
-                          Misch-CPM: €{getMixedCPM()?.toFixed(2) || '—'}
+                        <span className="text-sm font-bold text-[#5E6470]">
+                          Misch-Basis: €{getMixedCPM()?.toFixed(2) || '—'}
                         </span>
                       )}
                     </div>
@@ -1439,9 +1511,9 @@ const CampaignBuilderPage = () => {
                         return (
                           <div key={countryId} className="flex items-center gap-1">
                             <span className="font-medium">{country?.code || '?'}:</span>
-                            <span className="text-[#DF0000]">€{cpm.toFixed(2)}</span>
+                            <span className="text-[#5E6470]">€{cpm.toFixed(2)}</span>
                             {cpmSetting && (
-                              <span className="text-[#5E6470]">(Q4: €{cpmSetting.base_cpm_q4?.toFixed(2) || cpm.toFixed(2)})</span>
+                              <span className="text-[#5E6470]/60">(Q4: €{cpmSetting.base_cpm_q4?.toFixed(2) || cpm.toFixed(2)})</span>
                             )}
                           </div>
                         );

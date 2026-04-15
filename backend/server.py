@@ -2654,17 +2654,49 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
 
 # ============== FORECAST ==============
 
+@api_router.get("/forecast/filter-options")
+async def get_forecast_filter_options(
+    country_id: Optional[str] = None,
+    state: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get cascading filter options for forecast page"""
+    # Build query based on selected filters
+    store_query = {}
+    if country_id:
+        store_query["country_id"] = country_id
+    if state:
+        store_query["state"] = state
+    
+    stores = await db.stores.find(store_query, {"_id": 0, "country_id": 1, "state": 1, "city": 1}).to_list(10000)
+    
+    # Get unique values
+    countries = await db.countries.find({}, {"_id": 0}).to_list(100)
+    states = sorted(list(set(s.get("state", "") for s in stores if s.get("state"))))
+    cities = sorted(list(set(s.get("city", "") for s in stores if s.get("city"))))
+    
+    return {
+        "countries": [{"id": c["id"], "name": c["name"]} for c in countries],
+        "states": states,
+        "cities": cities
+    }
+
 @api_router.get("/forecast/summary")
 async def get_forecast_summary(
     country_id: Optional[str] = None,
+    state: Optional[str] = None,
     city: Optional[str] = None,
     store_id: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
     user: dict = Depends(get_current_user)
 ):
     """Get forecast summary based on ACTUAL campaigns with status booked/reserved"""
     store_query = {}
     if country_id:
         store_query["country_id"] = country_id
+    if state:
+        store_query["state"] = state
     if city:
         store_query["city"] = {"$regex": city, "$options": "i"}
     if store_id:
@@ -2686,13 +2718,32 @@ async def get_forecast_summary(
     cpm_settings = await db.cpm_settings.find_one({"country_id": country_id} if country_id else {}, {"_id": 0})
     base_cpm = cpm_settings.get("base_cpm_q1q3", cpm_settings.get("base_cpm_10s", 10.0)) if cpm_settings else 10.0
     
-    # Get ACTUAL booked and reserved line items
-    # First get campaigns with status 'booked' or 'reserved'
-    campaigns = await db.campaigns.find({
+    # Build campaign date filter
+    campaign_query = {
         "status": {"$in": ["booked", "reserved", "confirmed"]},
         "is_archived": {"$ne": True}
-    }, {"_id": 0, "id": 1}).to_list(10000)
+    }
+    
+    # Get ACTUAL booked and reserved line items
+    campaigns = await db.campaigns.find(campaign_query, {"_id": 0, "id": 1, "status": 1, "start_date": 1, "end_date": 1}).to_list(10000)
+    
+    # Filter campaigns by date range if specified
+    if start_date or end_date:
+        filtered_campaigns = []
+        for c in campaigns:
+            c_start = c.get("start_date", "")
+            c_end = c.get("end_date", "")
+            
+            # Check overlap with filter range
+            if start_date and c_end < start_date:
+                continue
+            if end_date and c_start > end_date:
+                continue
+            filtered_campaigns.append(c)
+        campaigns = filtered_campaigns
+    
     campaign_ids = [c["id"] for c in campaigns]
+    campaign_status_map = {c["id"]: c.get("status", "draft") for c in campaigns}
     
     # Get line items for these campaigns
     booked_impressions = 0
@@ -2709,8 +2760,7 @@ async def get_forecast_summary(
             # Check if any of the line item's stores are in our query
             li_stores = set(li.get("selected_stores", []))
             if not li_stores or li_stores.intersection(set(store_ids)):
-                campaign = await db.campaigns.find_one({"id": li["campaign_id"]}, {"_id": 0, "status": 1})
-                status = campaign.get("status", "draft") if campaign else "draft"
+                status = campaign_status_map.get(li["campaign_id"], "draft")
                 
                 impressions = li.get("impressions", 0)
                 revenue = li.get("gross_price", 0)
@@ -2801,88 +2851,159 @@ async def get_forecast_time_series(country_id: Optional[str] = None, days: int =
     return data
 
 @api_router.get("/forecast/heatmap")
-async def get_forecast_heatmap(country_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+async def get_forecast_heatmap(
+    country_id: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
     """Get heatmap data showing ACTUAL fill rate from reserved/booked campaigns"""
-    query = {"country_id": country_id} if country_id else {}
+    query = {}
+    if country_id:
+        query["country_id"] = country_id
+    if state:
+        query["state"] = state
+    if city:
+        query["city"] = {"$regex": city, "$options": "i"}
+    
     stores = await db.stores.find(query, {"_id": 0}).to_list(100)
     
     # Get all reserved/booked campaigns
+    campaign_query = {"status": {"$in": ["reserved", "booked"]}}
     blocking_campaigns = await db.campaigns.find(
-        {"status": {"$in": ["reserved", "booked"]}},
-        {"_id": 0, "id": 1, "start_date": 1, "end_date": 1}
+        campaign_query,
+        {"_id": 0, "id": 1, "status": 1, "start_date": 1, "end_date": 1}
     ).to_list(10000)
+    
+    # Filter by date range if specified
+    if start_date or end_date:
+        filtered = []
+        for c in blocking_campaigns:
+            c_start = c.get("start_date", "")
+            c_end = c.get("end_date", "")
+            if start_date and c_end < start_date:
+                continue
+            if end_date and c_start > end_date:
+                continue
+            filtered.append(c)
+        blocking_campaigns = filtered
+    
     blocking_campaign_ids = [c["id"] for c in blocking_campaigns]
+    campaign_status_map = {c["id"]: c.get("status", "reserved") for c in blocking_campaigns}
     
     # Get line items from blocking campaigns
     blocking_line_items = []
     if blocking_campaign_ids:
         blocking_line_items = await db.line_items.find(
             {"campaign_id": {"$in": blocking_campaign_ids}},
-            {"_id": 0, "selected_stores": 1, "filter_countries": 1, "selected_hours": 1, "playouts": 1}
+            {"_id": 0, "campaign_id": 1, "selected_stores": 1, "filter_countries": 1, "selected_days": 1, "selected_hours": 1, "playouts": 1}
         ).to_list(10000)
     
     data = []
+    days = ["1", "2", "3", "4", "5", "6", "0"]  # Mon-Sun
+    day_names = {"1": "Mo", "2": "Di", "3": "Mi", "4": "Do", "5": "Fr", "6": "Sa", "0": "So"}
     hours = list(range(8, 21))
     
-    for store in stores[:20]:
+    for store in stores[:50]:  # Limit to 50 stores for performance
         store_id = store["id"]
         amc_data = store.get("amc_data", {})
         requests_per_hour = store.get("requests_per_hour", 48)
         
-        for hour in hours:
-            # Calculate available slots from AMC data
-            total_amc = 0
-            count = 0
-            for day_key in ["1", "2", "3", "4", "5", "6"]:  # Mon-Sat
-                if day_key in amc_data and isinstance(amc_data[day_key], list):
-                    if hour < len(amc_data[day_key]):
-                        amc_val = amc_data[day_key][hour]
-                        if amc_val:
-                            total_amc += float(amc_val)
-                            count += 1
-            avg_amc = total_amc / count if count > 0 else 0
+        store_data = {
+            "store_id": store_id,
+            "store_name": store["name"],
+            "city": store.get("city", ""),
+            "state": store.get("state", ""),
+            "brand": store.get("brand", ""),
+            "weekly_impressions": store.get("weekly_impressions", 0),
+            "days": []
+        }
+        
+        for day in days:
+            day_data = {
+                "day": day,
+                "day_name": day_names.get(day, day),
+                "hours": []
+            }
             
-            # Calculate booked slots for this store/hour
-            booked_slots = 0
-            for li in blocking_line_items:
-                li_stores = li.get("selected_stores", [])
-                li_countries = li.get("filter_countries", [])
-                li_hours = li.get("selected_hours", list(range(8, 21)))
+            for hour in hours:
+                # Calculate available slots from AMC data
+                amc_val = 0
+                if day in amc_data and isinstance(amc_data[day], list):
+                    if hour < len(amc_data[day]):
+                        amc_val = float(amc_data[day][hour] or 0)
                 
-                # Check if this line item affects this store
-                store_affected = False
-                if li_stores and store_id in li_stores:
-                    store_affected = True
-                elif not li_stores and li_countries:
-                    # Country-level selection
-                    if store.get("country_id") in li_countries:
+                # Calculate booked/reserved slots for this store/day/hour
+                booked_slots = 0
+                reserved_slots = 0
+                
+                for li in blocking_line_items:
+                    li_stores = li.get("selected_stores", [])
+                    li_countries = li.get("filter_countries", [])
+                    li_days = li.get("selected_days", list(range(0, 7)))
+                    li_hours = li.get("selected_hours", list(range(8, 21)))
+                    
+                    # Check if this line item affects this store
+                    store_affected = False
+                    if li_stores and store_id in li_stores:
                         store_affected = True
-                elif not li_stores and not li_countries:
-                    # All stores
-                    store_affected = True
+                    elif not li_stores and li_countries:
+                        if store.get("country_id") in li_countries:
+                            store_affected = True
+                    elif not li_stores and not li_countries:
+                        store_affected = True
+                    
+                    # Check if this day/hour is selected
+                    day_int = int(day)
+                    if store_affected and day_int in li_days and hour in li_hours:
+                        li_playouts = li.get("playouts", 0)
+                        li_stores_count = max(1, len(li_stores) if li_stores else 100)
+                        li_days_count = max(1, len(li_days))
+                        li_hours_count = max(1, len(li_hours))
+                        slots_per_store_day_hour = li_playouts / (li_stores_count * li_days_count * li_hours_count)
+                        
+                        campaign_status = campaign_status_map.get(li["campaign_id"], "reserved")
+                        if campaign_status == "booked":
+                            booked_slots += slots_per_store_day_hour
+                        else:
+                            reserved_slots += slots_per_store_day_hour
                 
-                # Check if this hour is selected
-                if store_affected and hour in li_hours:
-                    # Estimate slots from playouts
-                    li_playouts = li.get("playouts", 0)
-                    li_stores_count = len(li_stores) if li_stores else 100  # Estimate
-                    li_hours_count = len(li_hours) if li_hours else 13
-                    slots_per_store_hour = li_playouts / (li_stores_count * li_hours_count) if li_stores_count and li_hours_count else 0
-                    booked_slots += slots_per_store_hour
+                # Calculate fill rates
+                available_slots = requests_per_hour
+                total_blocked = booked_slots + reserved_slots
+                fill_rate = min(100, int((total_blocked / available_slots) * 100)) if available_slots > 0 else 0
+                
+                # Determine status color: green (<50%), yellow (50-80%), red (>80%)
+                if fill_rate < 50:
+                    status = "available"  # Green
+                elif fill_rate < 80:
+                    status = "limited"    # Yellow
+                else:
+                    status = "full"       # Red
+                
+                day_data["hours"].append({
+                    "hour": hour,
+                    "amc": round(amc_val, 2),
+                    "available_slots": available_slots,
+                    "booked_slots": round(booked_slots, 1),
+                    "reserved_slots": round(reserved_slots, 1),
+                    "fill_rate": fill_rate,
+                    "status": status
+                })
             
-            # Calculate fill rate: booked / available
-            available_slots = requests_per_hour * 6  # 6 days per week avg
-            fill_rate = min(100, int((booked_slots / available_slots) * 100)) if available_slots > 0 else 0
-            
-            data.append({
-                "store": store["name"][:20],
-                "store_id": store["id"],
-                "hour": hour,
-                "fill_rate": fill_rate,
-                "amc": round(avg_amc, 2),
-                "booked_slots": int(booked_slots),
-                "available_slots": available_slots
-            })
+            store_data["days"].append(day_data)
+        
+        # Calculate overall store fill rate
+        total_booked = sum(h["booked_slots"] for d in store_data["days"] for h in d["hours"])
+        total_reserved = sum(h["reserved_slots"] for d in store_data["days"] for h in d["hours"])
+        total_available = sum(h["available_slots"] for d in store_data["days"] for h in d["hours"])
+        store_data["overall_fill_rate"] = round((total_booked + total_reserved) / total_available * 100, 1) if total_available > 0 else 0
+        store_data["total_booked"] = round(total_booked, 1)
+        store_data["total_reserved"] = round(total_reserved, 1)
+        
+        data.append(store_data)
     
     return data
 
