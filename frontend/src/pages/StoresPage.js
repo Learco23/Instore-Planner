@@ -9,7 +9,7 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
 import { getStores, getCountries, deleteStore, getNetworks, getScreenPackages, createScreenPackage, updateScreenPackage, deleteScreenPackage } from '../services/api';
 import { toast } from 'sonner';
-import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save } from 'lucide-react';
+import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save, Upload } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 import * as XLSX from 'xlsx';
 
@@ -194,6 +194,66 @@ const StoresPage = () => {
     }
   };
 
+  // CSV/Excel Upload to select stores
+  const handleFileUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const data = e.target.result;
+        const workbook = XLSX.read(data, { type: 'binary' });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+        // Extract IDs from first column (skip header if present)
+        const uploadedIds = [];
+        jsonData.forEach((row, index) => {
+          if (row && row[0]) {
+            let id = String(row[0]).trim();
+            // Handle MMS prefix formats
+            if (id.startsWith('MMS-SP-')) {
+              id = id.replace('MMS-SP-', 'SP-');
+            } else if (id.startsWith('MMS')) {
+              id = id.replace(/^MMS/, '');
+            }
+            // Skip header row if it looks like a header
+            if (index === 0 && (id.toLowerCase().includes('id') || id.toLowerCase().includes('store') || id.toLowerCase().includes('external'))) {
+              return;
+            }
+            uploadedIds.push(id);
+          }
+        });
+
+        // Match uploaded IDs with stores
+        const matchedStoreIds = new Set();
+        stores.forEach(store => {
+          const storeExtId = store.external_id || '';
+          if (uploadedIds.includes(storeExtId) || 
+              uploadedIds.includes(store.id) ||
+              uploadedIds.includes(store.name)) {
+            matchedStoreIds.add(store.id);
+          }
+        });
+
+        if (matchedStoreIds.size > 0) {
+          setSelectedStores(matchedStoreIds);
+          toast.success(t('stores.uploadSuccess', '{{count}} Stores aus Datei markiert', { count: matchedStoreIds.size }));
+        } else {
+          toast.error(t('stores.uploadNoMatch', 'Keine passenden Stores gefunden. Prüfen Sie die IDs in der Datei.'));
+        }
+      };
+      reader.readAsBinaryString(file);
+    } catch (error) {
+      toast.error(t('stores.uploadError', 'Fehler beim Lesen der Datei'));
+    }
+    
+    // Reset input
+    event.target.value = '';
+  };
+
   // Selection handlers
   const toggleStoreSelection = (storeId) => {
     setSelectedStores(prev => {
@@ -303,6 +363,26 @@ const StoresPage = () => {
         </div>
         {/* Download Buttons */}
         <div className="flex gap-2 flex-wrap">
+          {/* Upload CSV/Excel to select stores */}
+          <label className="cursor-pointer">
+            <input
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              onChange={handleFileUpload}
+              className="hidden"
+              data-testid="upload-stores-input"
+            />
+            <Button
+              variant="outline"
+              className="rounded-sm border-[#10B981] text-[#10B981] hover:bg-[#10B981] hover:text-white"
+              asChild
+            >
+              <span>
+                <Upload className="w-4 h-4 mr-2" />
+                {t('stores.uploadToSelect', 'CSV Import')}
+              </span>
+            </Button>
+          </label>
           {/* Create Package from Selection */}
           <Button
             onClick={handleCreatePackage}
