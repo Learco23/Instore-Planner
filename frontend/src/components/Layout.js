@@ -28,14 +28,19 @@ const Layout = ({ children }) => {
   const [langOpen, setLangOpen] = useState(false);
 
   const currentLang = languages.find(l => l.code === i18n.language) || languages[0];
+  
+  // Check if user has admin role
+  const isAdmin = user?.role === 'admin';
+  const canWrite = user?.role === 'readwrite' || user?.role === 'admin';
 
+  // Navigation items - Admin tab only visible for admin role
   const navigation = [
-    { name: t('nav.dashboard'), href: '/', icon: LayoutDashboard },
-    { name: t('nav.campaigns'), href: '/campaigns', icon: Megaphone },
-    { name: t('nav.forecast'), href: '/forecast', icon: BarChart3 },
-    { name: t('nav.stores'), href: '/stores', icon: MapPin },
-    { name: t('nav.admin'), href: '/admin', icon: Settings },
-  ];
+    { name: t('nav.dashboard'), href: '/', icon: LayoutDashboard, visible: true },
+    { name: t('nav.campaigns'), href: '/campaigns', icon: Megaphone, visible: true },
+    { name: t('nav.forecast'), href: '/forecast', icon: BarChart3, visible: true },
+    { name: t('nav.stores'), href: '/stores', icon: MapPin, visible: true },
+    { name: t('nav.admin'), href: '/admin', icon: Settings, visible: isAdmin },
+  ].filter(item => item.visible);
 
   const isActive = (href) => {
     if (href === '/') return location.pathname === '/';

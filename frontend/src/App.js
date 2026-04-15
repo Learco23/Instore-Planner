@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import axios from 'axios';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Toaster } from './components/ui/sonner';
 import LoginPage from './pages/LoginPage';
@@ -12,10 +11,8 @@ import StoresPage from './pages/StoresPage';
 import AdminPage from './pages/AdminPage';
 import ForecastPage from './pages/ForecastPage';
 import Layout from './components/Layout';
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { Input } from './components/ui/input';
-import { Button } from './components/ui/button';
-import { Lock, AlertCircle } from 'lucide-react';
+import { Card, CardHeader, CardTitle } from './components/ui/card';
+import { Lock } from 'lucide-react';
 import './App.css';
 import './i18n';
 
@@ -33,14 +30,9 @@ const ProtectedRoute = ({ children }) => {
   return isAuthenticated ? children : <Navigate to="/login" replace />;
 };
 
-// Admin Protected Route with separate password
+// Admin Protected Route - now checks user role instead of separate password
 const AdminProtectedRoute = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
-  const [adminAuthenticated, setAdminAuthenticated] = useState(
-    sessionStorage.getItem('adminAuth') === 'true'
-  );
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) {
     return (
@@ -54,26 +46,11 @@ const AdminProtectedRoute = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (!adminAuthenticated) {
-    const handleAdminLogin = async (e) => {
-      e.preventDefault();
-      if (password === 'MMS-Admin-2024!') {
-        try {
-          // Get actual admin token from API
-          const response = await axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/admin/login`, { password });
-          const token = response.data.access_token;
-          localStorage.setItem('mms_admin_token', token);
-          sessionStorage.setItem('adminAuth', 'true');
-          setAdminAuthenticated(true);
-          setError('');
-        } catch (err) {
-          setError('Admin-Login fehlgeschlagen');
-        }
-      } else {
-        setError('Falsches Passwort');
-      }
-    };
-
+  // Check if user has admin role
+  const isAdmin = user?.role === 'admin';
+  
+  if (!isAdmin) {
+    // Show access denied message for non-admins
     return (
       <Layout>
         <div className="max-w-md mx-auto mt-20">
@@ -83,40 +60,15 @@ const AdminProtectedRoute = ({ children }) => {
                 <Lock className="w-8 h-8 text-[#DF0000]" />
               </div>
               <CardTitle className="text-xl font-semibold" style={{ fontFamily: 'Manrope' }}>
-                Admin-Bereich
+                Zugriff verweigert
               </CardTitle>
               <p className="text-sm text-[#5E6470] mt-2">
-                Bitte geben Sie das Admin-Passwort ein
+                Sie haben keine Berechtigung für den Admin-Bereich.
+              </p>
+              <p className="text-xs text-[#5E6470] mt-4">
+                Ihre Rolle: <span className="font-semibold">{user?.role === 'read' ? 'Lesen' : user?.role === 'readwrite' ? 'Lesen & Schreiben' : user?.role || 'Unbekannt'}</span>
               </p>
             </CardHeader>
-            <CardContent>
-              <form onSubmit={handleAdminLogin} className="space-y-4">
-                <div>
-                  <Input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Admin-Passwort"
-                    className="text-center"
-                    data-testid="admin-password-input"
-                    autoFocus
-                  />
-                </div>
-                {error && (
-                  <div className="flex items-center gap-2 text-red-500 text-sm justify-center">
-                    <AlertCircle className="w-4 h-4" />
-                    {error}
-                  </div>
-                )}
-                <Button 
-                  type="submit" 
-                  className="w-full bg-[#DF0000] hover:bg-[#B30000] rounded-sm"
-                  data-testid="admin-login-btn"
-                >
-                  Anmelden
-                </Button>
-              </form>
-            </CardContent>
           </Card>
         </div>
       </Layout>

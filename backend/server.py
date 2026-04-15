@@ -91,16 +91,24 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
+# User Roles: read = only view, readwrite = can edit campaigns, admin = full access
+USER_ROLES = ["read", "readwrite", "admin"]
+ADMIN_EMAILS = ["oestereich@mediamarktsaturn.com"]  # Default admin emails
+
 class UserResponse(BaseModel):
     id: str
     email: str
     name: str
     created_at: str
+    role: str = "read"  # Default role
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+class UserRoleUpdate(BaseModel):
+    role: str  # read, readwrite, admin
 
 class CountryCreate(BaseModel):
     name: str
@@ -428,11 +436,15 @@ async def register(user: UserCreate):
         raise HTTPException(status_code=400, detail="Email already registered")
     
     user_id = str(uuid.uuid4())
+    # Determine role: admin for designated emails, otherwise default to "read"
+    user_role = "admin" if user.email.lower() in [e.lower() for e in ADMIN_EMAILS] else "read"
+    
     user_doc = {
         "id": user_id,
         "email": user.email,
         "name": user.name,
         "password_hash": hash_password(user.password),
+        "role": user_role,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.users.insert_one(user_doc)
@@ -440,7 +452,7 @@ async def register(user: UserCreate):
     token = create_access_token(user_id)
     return TokenResponse(
         access_token=token,
-        user=UserResponse(id=user_id, email=user.email, name=user.name, created_at=user_doc["created_at"])
+        user=UserResponse(id=user_id, email=user.email, name=user.name, created_at=user_doc["created_at"], role=user_role)
     )
 
 @api_router.post("/auth/login", response_model=TokenResponse)
@@ -449,15 +461,27 @@ async def login(credentials: UserLogin):
     if not user or not verify_password(credentials.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
+    # Get role (default to read if not set, auto-promote admin emails)
+    user_role = user.get("role", "read")
+    if credentials.email.lower() in [e.lower() for e in ADMIN_EMAILS] and user_role != "admin":
+        # Auto-promote admin email if not already admin
+        user_role = "admin"
+        await db.users.update_one({"id": user["id"]}, {"$set": {"role": "admin"}})
+    
     token = create_access_token(user["id"])
     return TokenResponse(
         access_token=token,
-        user=UserResponse(id=user["id"], email=user["email"], name=user["name"], created_at=user["created_at"])
+        user=UserResponse(id=user["id"], email=user["email"], name=user["name"], created_at=user["created_at"], role=user_role)
     )
 
 @api_router.get("/auth/me", response_model=UserResponse)
 async def get_me(user: dict = Depends(get_current_user)):
-    return UserResponse(id=user["id"], email=user["email"], name=user["name"], created_at=user["created_at"])
+    user_role = user.get("role", "read")
+    # Auto-promote admin emails
+    if user["email"].lower() in [e.lower() for e in ADMIN_EMAILS] and user_role != "admin":
+        user_role = "admin"
+        await db.users.update_one({"id": user["id"]}, {"$set": {"role": "admin"}})
+    return UserResponse(id=user["id"], email=user["email"], name=user["name"], created_at=user["created_at"], role=user_role)
 
 # Password Reset
 class PasswordResetRequest(BaseModel):
@@ -3009,12 +3033,27 @@ async def admin_login(request: AdminLoginRequest):
     return {"access_token": token, "token_type": "bearer", "role": "admin"}
 
 async def get_admin_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    """Verify admin token"""
+    """Verify admin token - accepts both old admin tokens and user tokens with admin role"""
     try:
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-        if payload.get("role") != "admin":
-            raise HTTPException(status_code=403, detail="Admin access required")
-        return payload
+        
+        # Check if it's an old-style admin token
+        if payload.get("role") == "admin":
+            return payload
+        
+        # Check if it's a user token - verify user has admin role
+        user_id = payload.get("sub")
+        if user_id and user_id != "admin":
+            user = await db.users.find_one({"id": user_id}, {"_id": 0})
+            if user:
+                user_role = user.get("role", "read")
+                # Auto-promote admin emails
+                if user["email"].lower() in [e.lower() for e in ADMIN_EMAILS]:
+                    user_role = "admin"
+                if user_role == "admin":
+                    return {"sub": user_id, "role": "admin", "email": user["email"]}
+        
+        raise HTTPException(status_code=403, detail="Admin access required")
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Admin token expired")
     except jwt.InvalidTokenError:
@@ -3105,7 +3144,26 @@ async def get_inventory_stats(admin: dict = Depends(get_admin_user)):
 async def get_all_users(admin: dict = Depends(get_admin_user)):
     """Get all users (requires admin login)"""
     users = await db.users.find({}, {"_id": 0, "password": 0, "password_hash": 0}).to_list(1000)
+    # Ensure role is present for all users
+    for u in users:
+        u.setdefault("role", "read")
     return users
+
+@api_router.put("/admin/users/{user_id}/role")
+async def update_user_role(user_id: str, role_update: UserRoleUpdate, admin: dict = Depends(get_admin_user)):
+    """Update user role (requires admin login)"""
+    if role_update.role not in USER_ROLES:
+        raise HTTPException(status_code=400, detail=f"Invalid role. Must be one of: {USER_ROLES}")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    result = await db.users.update_one({"id": user_id}, {"$set": {"role": role_update.role}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return {"status": "updated", "user_id": user_id, "role": role_update.role}
 
 @api_router.delete("/admin/users/{user_id}")
 async def delete_user(user_id: str, admin: dict = Depends(get_admin_user)):
@@ -3114,6 +3172,44 @@ async def delete_user(user_id: str, admin: dict = Depends(get_admin_user)):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
     return {"status": "deleted", "user_id": user_id}
+
+@api_router.post("/admin/expire-reservations")
+async def trigger_reservation_expiry(admin: dict = Depends(get_admin_user)):
+    """Manually trigger check for expired reservations (requires admin)"""
+    one_week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    
+    # Find reserved campaigns with status_updated_at older than 7 days
+    expired_campaigns = await db.campaigns.find({
+        "status": "reserved",
+        "$or": [
+            {"status_updated_at": {"$lt": one_week_ago}},
+            {"status_updated_at": None, "created_at": {"$lt": one_week_ago}}
+        ]
+    }, {"_id": 0, "id": 1, "name": 1, "status_updated_at": 1, "created_at": 1}).to_list(1000)
+    
+    if not expired_campaigns:
+        return {
+            "message": "Keine abgelaufenen Reservierungen gefunden",
+            "expired_count": 0,
+            "campaigns": []
+        }
+    
+    campaign_ids = [c["id"] for c in expired_campaigns]
+    result = await db.campaigns.update_many(
+        {"id": {"$in": campaign_ids}},
+        {"$set": {
+            "status": "draft",
+            "status_updated_at": datetime.now(timezone.utc).isoformat(),
+            "reservation_expired": True,
+            "reservation_expired_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {
+        "message": f"{result.modified_count} Reservierungen auf 'Geplant' zurückgesetzt",
+        "expired_count": result.modified_count,
+        "campaigns": [{"id": c["id"], "name": c["name"]} for c in expired_campaigns]
+    }
 
 # System Settings Endpoints
 @api_router.get("/admin/system-settings", response_model=SystemSettingsResponse)
@@ -3414,6 +3510,50 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ============== RESERVATION EXPIRY CHECK ==============
+async def check_and_expire_reservations():
+    """
+    Check for reservations older than 7 days and reset them to 'draft' status.
+    This frees up inventory that was reserved but not confirmed as booked.
+    """
+    try:
+        one_week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+        
+        # Find reserved campaigns with status_updated_at older than 7 days
+        # or without status_updated_at, use created_at
+        expired_campaigns = await db.campaigns.find({
+            "status": "reserved",
+            "$or": [
+                {"status_updated_at": {"$lt": one_week_ago}},
+                {"status_updated_at": None, "created_at": {"$lt": one_week_ago}}
+            ]
+        }, {"_id": 0, "id": 1, "name": 1}).to_list(1000)
+        
+        if expired_campaigns:
+            campaign_ids = [c["id"] for c in expired_campaigns]
+            result = await db.campaigns.update_many(
+                {"id": {"$in": campaign_ids}},
+                {"$set": {
+                    "status": "draft",
+                    "status_updated_at": datetime.now(timezone.utc).isoformat(),
+                    "reservation_expired": True,
+                    "reservation_expired_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            logger.info(f"Expired {result.modified_count} reservations back to draft: {[c['name'] for c in expired_campaigns]}")
+        
+        return len(expired_campaigns)
+    except Exception as e:
+        logger.error(f"Error checking reservation expiry: {e}")
+        return 0
+
+@app.on_event("startup")
+async def startup_event():
+    """Run on startup - check for expired reservations"""
+    expired_count = await check_and_expire_reservations()
+    if expired_count > 0:
+        logger.info(f"Startup: Expired {expired_count} old reservations")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

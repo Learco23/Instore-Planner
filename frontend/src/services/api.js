@@ -187,6 +187,11 @@ export const assignStoresToNetworkCsv = (file, networkName, token) => {
   });
 };
 
+// User Role Management (Admin)
+export const updateUserRole = (userId, role, token) => axios.put(`${API}/admin/users/${userId}/role`, { role }, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+
 // Stats
 export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
 
@@ -208,5 +213,6 @@ export default {
   syncToSalesforce,
   getAdminInventory, updateInventory, clearInventory,
   getStatsOverview,
-  getNetworks, createNetwork, deleteNetwork, assignStoresToNetwork, assignStoresToNetworkCsv
+  getNetworks, createNetwork, deleteNetwork, assignStoresToNetwork, assignStoresToNetworkCsv,
+  updateUserRole
 };

@@ -28,7 +28,8 @@ import {
   getNetworks,
   createNetwork,
   deleteNetwork,
-  assignStoresToNetworkCsv
+  assignStoresToNetworkCsv,
+  updateUserRole
 } from '../services/api';
 import { toast } from 'sonner';
 import { 
@@ -49,7 +50,8 @@ import {
   Users,
   Mail,
   Network,
-  FileUp
+  FileUp,
+  Shield
 } from 'lucide-react';
 
 const AdminPage = () => {
@@ -116,9 +118,12 @@ const AdminPage = () => {
       setSurcharges(surchargesRes.data.filter(s => !s.auto));
       setCurrencies(currenciesRes.data);
       
-      // Load users (requires admin token)
+      // Load admin-protected data using user token (if user has admin role)
       try {
-        const adminToken = localStorage.getItem('mms_admin_token');
+        // Use user token first, fallback to old admin token
+        const userToken = localStorage.getItem('mms_token');
+        const adminToken = localStorage.getItem('mms_admin_token') || userToken;
+        
         if (adminToken) {
           const usersRes = await getAdminUsers(adminToken);
           setUsers(usersRes.data);
@@ -133,6 +138,7 @@ const AdminPage = () => {
         }
       } catch (e) {
         // Users will be empty if not admin
+        console.log('Admin data load failed:', e);
       }
     } catch (error) {
       toast.error('Failed to load data');
@@ -152,6 +158,37 @@ const AdminPage = () => {
       toast.success('Benutzer gelöscht');
     } catch (error) {
       toast.error('Fehler beim Löschen');
+    }
+  };
+
+  // Update user role handler
+  const handleUpdateUserRole = async (userId, newRole) => {
+    try {
+      const adminToken = localStorage.getItem('mms_admin_token');
+      await updateUserRole(userId, newRole, adminToken);
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: newRole } : u));
+      toast.success('Rolle aktualisiert');
+    } catch (error) {
+      toast.error('Fehler beim Aktualisieren der Rolle');
+    }
+  };
+
+  // Role display helpers
+  const getRoleLabel = (role) => {
+    switch (role) {
+      case 'admin': return 'Admin';
+      case 'readwrite': return 'Lesen & Schreiben';
+      case 'read': 
+      default: return 'Nur Lesen';
+    }
+  };
+
+  const getRoleBadgeColor = (role) => {
+    switch (role) {
+      case 'admin': return 'bg-[#DF0000] text-white';
+      case 'readwrite': return 'bg-[#0055FF] text-white';
+      case 'read': 
+      default: return 'bg-[#E5E7EB] text-[#5E6470]';
     }
   };
 
@@ -1382,11 +1419,31 @@ const AdminPage = () => {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
+                  {/* Role Legend */}
+                  <div className="mb-4 p-3 bg-[#F9FAFB] rounded-sm border border-[#E5E7EB]">
+                    <p className="text-xs font-semibold text-[#5E6470] mb-2">Rollen-Übersicht:</p>
+                    <div className="flex flex-wrap gap-4 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-[#E5E7EB] text-[#5E6470]">Nur Lesen</span>
+                        <span className="text-[#5E6470]">= Kann Daten ansehen, aber nichts bearbeiten</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-[#0055FF] text-white">Lesen & Schreiben</span>
+                        <span className="text-[#5E6470]">= Kann Kampagnen erstellen und bearbeiten</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-[#DF0000] text-white">Admin</span>
+                        <span className="text-[#5E6470]">= Voller Zugriff inkl. Admin-Bereich</span>
+                      </div>
+                    </div>
+                  </div>
+                  
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-[#E5E7EB]">
                         <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Name</th>
                         <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">E-Mail</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Rolle</th>
                         <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Erstellt</th>
                         <th className="text-right py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Aktionen</th>
                       </tr>
@@ -1400,6 +1457,39 @@ const AdminPage = () => {
                               <Mail className="w-4 h-4" />
                               {user.email}
                             </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <Select
+                              value={user.role || 'read'}
+                              onValueChange={(newRole) => handleUpdateUserRole(user.id, newRole)}
+                            >
+                              <SelectTrigger className="w-[160px] h-8 text-xs" data-testid={`role-select-${user.id}`}>
+                                <div className="flex items-center gap-2">
+                                  <Shield className="w-3.5 h-3.5" />
+                                  <SelectValue />
+                                </div>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="read">
+                                  <div className="flex items-center gap-2">
+                                    <span className="w-2 h-2 rounded-full bg-[#5E6470]"></span>
+                                    Nur Lesen
+                                  </div>
+                                </SelectItem>
+                                <SelectItem value="readwrite">
+                                  <div className="flex items-center gap-2">
+                                    <span className="w-2 h-2 rounded-full bg-[#0055FF]"></span>
+                                    Lesen & Schreiben
+                                  </div>
+                                </SelectItem>
+                                <SelectItem value="admin">
+                                  <div className="flex items-center gap-2">
+                                    <span className="w-2 h-2 rounded-full bg-[#DF0000]"></span>
+                                    Admin
+                                  </div>
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
                           </td>
                           <td className="py-3 px-4 text-[#5E6470]">
                             {user.created_at ? new Date(user.created_at).toLocaleDateString('de-DE') : '-'}

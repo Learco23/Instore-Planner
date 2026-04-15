@@ -1,6 +1,42 @@
-# MMS Store Activator - PRD
+# MMS Store Activator - PRD (RM Instore Planner)
 
-## Last Updated: April 14, 2026
+## Last Updated: April 15, 2026
+
+## Session Summary (April 15, 2026) - Feedback Liste Fortsetzung
+
+### ✅ Punkt 11 - Rollenverwaltung (FERTIG)
+- **3 Rollen implementiert:**
+  - `read` (Nur Lesen) - Kann Daten ansehen, aber nichts bearbeiten
+  - `readwrite` (Lesen & Schreiben) - Kann Kampagnen erstellen und bearbeiten
+  - `admin` (Admin) - Voller Zugriff inkl. Admin-Bereich
+- **Admin-Tab nur für Admin-Rolle sichtbar** in der Navigation
+- **"Zugriff verweigert"** Seite für Nicht-Admins bei direktem URL-Zugriff auf /admin
+- **Rollenverwaltung im Admin Panel** → Benutzer Tab:
+  - Dropdown zur Rollenauswahl für jeden Benutzer
+  - Rollen-Legende erklärt die Berechtigungen
+- **`oestereich@mediamarktsaturn.com`** automatisch als Admin markiert
+- **Backend-Änderungen:**
+  - User-Modell erweitert mit `role` Feld
+  - API `/api/admin/users/{id}/role` zum Ändern von Rollen
+  - Admin-Token akzeptiert jetzt auch User-Tokens mit Admin-Rolle
+
+### ✅ Reservierungs-Ablauf (Punkt aus Forecast-Diskussion)
+- **Automatischer Ablauf nach 7 Tagen:**
+  - Reservierungen älter als 7 Tage werden automatisch auf "draft" (Geplant) zurückgesetzt
+  - Prüfung beim Server-Start
+  - Manueller Trigger via `/api/admin/expire-reservations`
+- **Inventar wird freigegeben** wenn Reservierung abläuft
+
+### 🔄 In Arbeit / Noch offen:
+- Punkt 2: Dynamischer CPM im Line Item anzeigen (P1)
+- Punkte 7-10: Forecast-Seite Überarbeitung (P0)
+  - Gebuchte UND reservierte Kampagnen anzeigen
+  - Kaskadierende Filter: Land → Bundesland → Stadt
+  - Zeitraum-Filter hinzufügen
+  - Heatmap pro Store aufklappbar (Tag/Stunde mit Ampelfarben)
+- Punkt 12: Fehlende Übersetzungen (P2)
+
+---
 
 ## Session Summary (April 15, 2026) - Part 4
 - ✅ **Tool Umbenennung** zu "RM Instore Planner"
