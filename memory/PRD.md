@@ -2,51 +2,33 @@
 
 ## Last Updated: April 15, 2026
 
-## Session Summary (April 15, 2026) - Feedback Liste Fortsetzung
+## Session Summary (April 15, 2026) - 13-Punkte Feedback Liste KOMPLETT
 
 ### ✅ Punkt 11 - Rollenverwaltung (FERTIG)
-- **3 Rollen implementiert:**
-  - `read` (Nur Lesen) - Kann Daten ansehen, aber nichts bearbeiten
-  - `readwrite` (Lesen & Schreiben) - Kann Kampagnen erstellen und bearbeiten
-  - `admin` (Admin) - Voller Zugriff inkl. Admin-Bereich
-- **Admin-Tab nur für Admin-Rolle sichtbar** in der Navigation
-- **"Zugriff verweigert"** Seite für Nicht-Admins bei direktem URL-Zugriff auf /admin
-- **Rollenverwaltung im Admin Panel** → Benutzer Tab:
-  - Dropdown zur Rollenauswahl für jeden Benutzer
-  - Rollen-Legende erklärt die Berechtigungen
-- **`oestereich@mediamarktsaturn.com`** automatisch als Admin markiert
-- **Backend-Änderungen:**
-  - User-Modell erweitert mit `role` Feld
-  - API `/api/admin/users/{id}/role` zum Ändern von Rollen
-  - Admin-Token akzeptiert jetzt auch User-Tokens mit Admin-Rolle
+- 3 Rollen: `read`, `readwrite`, `admin`
+- Admin-Tab nur für Admin-Rolle sichtbar
+- Rollenverwaltung im Admin Panel → Benutzer Tab
+- `oestereich@mediamarktsaturn.com` automatisch als Admin
 
 ### ✅ Reservierungs-Ablauf (FERTIG)
-- **Automatischer Ablauf nach 7 Tagen:**
-  - Reservierungen älter als 7 Tage werden automatisch auf "draft" (Geplant) zurückgesetzt
-  - Prüfung beim Server-Start
-  - Manueller Trigger via `/api/admin/expire-reservations`
-- **Inventar wird freigegeben** wenn Reservierung abläuft
+- Reservierungen älter als 7 Tage → automatisch auf "draft" zurückgesetzt
+- API: `/api/admin/expire-reservations`
 
 ### ✅ Punkte 7-10 - Forecast-Seite Überarbeitung (FERTIG)
-- **Gebuchte UND reservierte Kampagnen** werden angezeigt
-- **Kaskadierende Filter:** Land → Bundesland → Stadt
-- **Zeitraum-Filter** (Von / Bis Datum)
-- **Heatmap pro Store aufklappbar:**
-  - Tag/Stunde Matrix (Mo-So × 08:00-20:00)
-  - Ampelfarben (Grün <50%, Gelb 50-80%, Rot >80%)
-  - Getrennte Anzeige von Gebucht/Reserviert
+- Kaskadierende Filter: Land → Bundesland → Stadt
+- **Netzwerk-Filter** hinzugefügt
+- Zeitraum-Filter (Von/Bis)
+- Heatmap pro Store aufklappbar (Tag/Stunde Matrix)
+- **Fillrate-Farben korrigiert:** Grün <60%, Gelb 60-80%, Rot >80%
 
 ### ✅ Punkt 2 - Dynamischer CPM Display (FERTIG)
-- **"Berechneter CPM"** wird im Line Item Dialog angezeigt
-- Basis-CPM + Zeit-Aufschlag + Store-Aufschlag + Wählbare Aufschläge
-- Aufschlüsselung der Komponenten sichtbar
+- "Berechneter CPM" mit Spotlängen-Multiplikator
+- Zeigt: "Basis: €10.00 × 3x (30s) = €30.00"
 
-### ✅ Punkt 12 - Übersetzungen (FERTIG)
-- Neue i18n Einträge für:
-  - Rollen (users.roles.read/readwrite/admin)
-  - Forecast-Filter (forecast.filters/country/state/city)
-  - Screen-Pakete (stores.createPackage/packageName)
-  - Target-SOV (lineItem.targetSov)
+### ✅ Punkt 12 - Übersetzungen für alle 8 Sprachen (FERTIG)
+- 🇩🇪 Deutsch, 🇬🇧 English, 🇪🇸 Español, 🇹🇷 Türkçe
+- 🇳🇱 Nederlands, 🇮🇹 Italiano, 🇭🇺 Magyar, 🇵🇱 Polski
+- Forecast, Stores, Line Items - alle neuen Keys übersetzt
 
 ---
 
