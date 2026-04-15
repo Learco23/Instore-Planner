@@ -117,16 +117,41 @@
     "allNetworks": "Wszystkie sieci"
   },
   "admin": {
-    "title": "Panel Admina",
-    "subtitle": "Zarządzaj zapasami, cenami i dopłatami",
-    "inventoryImport": "Import Zapasów",
+    "title": "Panel Administratora",
+    "subtitle": "Zarządzaj inwentarzem, cenami i dopłatami",
+    "inventoryImport": "Import Inwentarza",
     "cpmSurcharges": "CPM i Dopłaty",
     "countriesStores": "Kraje i Sklepy",
     "selectableSurcharges": "Wybieralne Dopłaty",
     "currencies": "Waluty",
     "password": "Hasło Admina",
     "enterPassword": "Wprowadź hasło admina",
-    "login": "Zaloguj"
+    "login": "Zaloguj",
+    "inventoryImportDesc": "Importuj plik JSON z danymi sklepu i wartościami AMC. Nowe kraje zostaną utworzone automatycznie.",
+    "networks": "Sieci",
+    "users": "Użytkownicy",
+    "settings": "Ustawienia",
+    "totalStores": "Wszystkie Sklepy",
+    "countries": "Kraje",
+    "storesWithAmc": "Sklepy z AMC",
+    "dropFileHere": "Upuść plik tutaj lub kliknij",
+    "expectedJsonFormat": "Oczekiwany format JSON",
+    "userManagement": "Zarządzanie Użytkownikami",
+    "globalSettings": "Globalne ustawienia dla narzędzia planowania DOOH",
+    "importing": "Importowanie danych...",
+    "importSuccess": "Import pomyślny",
+    "importFailed": "Import nie powiódł się",
+    "storesCreated": "Utworzono sklepy",
+    "storesUpdated": "Zaktualizowano sklepy",
+    "totalProcessed": "Całkowicie przetworzono",
+    "newCountries": "Nowe kraje",
+    "cpmAutoSurcharges": "CPM i Automatyczne Dopłaty",
+    "cpmAutoSurchargesDesc": "Konfiguruj bazowy CPM i automatyczne dopłaty na kraj",
+    "systemSettings": "Ustawienia Systemu",
+    "contactReduction": "Redukcja Kontaktów",
+    "contactReductionDesc": "Procentowa redukcja obliczonych kontaktów (wyświetleń). Ta zmiana jest automatycznie stosowana do wszystkich obliczeń.",
+    "noUsersFound": "Nie znaleziono użytkowników lub brakuje tokenu admina",
+    "rolesOverview": "Przegląd Ról"
   },
   "currency": {
     "title": "Waluty",
@@ -213,6 +238,17 @@
     "email": "E-mail",
     "createdAt": "Utworzono",
     "deleteUser": "Usuń Użytkownika",
-    "noUsers": "Nie znaleziono użytkowników"
+    "noUsers": "Nie znaleziono użytkowników",
+    "roles": {
+      "read": "Tylko Odczyt",
+      "readwrite": "Odczyt i Zapis",
+      "admin": "Admin"
+    },
+    "roleDescription": {
+      "read": "Może przeglądać dane, ale nie może edytować",
+      "readwrite": "Może tworzyć i edytować kampanie",
+      "admin": "Pełny dostęp w tym obszar administracyjny"
+    },
+    "role": "Rola"
   }
 }

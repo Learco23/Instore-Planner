@@ -117,7 +117,7 @@
     "allNetworks": "Todas las redes"
   },
   "admin": {
-    "title": "Panel de Admin",
+    "title": "Panel de Administración",
     "subtitle": "Gestionar inventario, precios y recargos",
     "inventoryImport": "Importar Inventario",
     "cpmSurcharges": "CPM y Recargos",
@@ -126,7 +126,32 @@
     "currencies": "Monedas",
     "password": "Contraseña Admin",
     "enterPassword": "Por favor ingrese la contraseña de admin",
-    "login": "Iniciar Sesión"
+    "login": "Iniciar Sesión",
+    "inventoryImportDesc": "Importar archivo JSON con datos de tienda y valores AMC. Se crearán nuevos países automáticamente.",
+    "networks": "Redes",
+    "users": "Usuarios",
+    "settings": "Configuración",
+    "totalStores": "Total de Tiendas",
+    "countries": "Países",
+    "storesWithAmc": "Tiendas con AMC",
+    "dropFileHere": "Soltar archivo aquí o hacer clic",
+    "expectedJsonFormat": "Formato JSON esperado",
+    "userManagement": "Gestión de Usuarios",
+    "globalSettings": "Configuración global para la herramienta de planificación DOOH",
+    "importing": "Importando datos...",
+    "importSuccess": "Importación exitosa",
+    "importFailed": "Importación fallida",
+    "storesCreated": "Tiendas creadas",
+    "storesUpdated": "Tiendas actualizadas",
+    "totalProcessed": "Total procesado",
+    "newCountries": "Nuevos países",
+    "cpmAutoSurcharges": "CPM y Recargos Automáticos",
+    "cpmAutoSurchargesDesc": "Configurar CPM base y recargos automáticos por país",
+    "systemSettings": "Configuración del Sistema",
+    "contactReduction": "Reducción de Contactos",
+    "contactReductionDesc": "Reducción porcentual de contactos calculados (impresiones). Este ajuste se aplica automáticamente a todos los cálculos.",
+    "noUsersFound": "No se encontraron usuarios o falta el token de administrador",
+    "rolesOverview": "Resumen de Roles"
   },
   "currency": {
     "title": "Monedas",
@@ -211,8 +236,19 @@
     "title": "Usuarios",
     "name": "Nombre",
     "email": "Correo",
-    "createdAt": "Creado el",
+    "createdAt": "Creado",
     "deleteUser": "Eliminar Usuario",
-    "noUsers": "No se encontraron usuarios"
+    "noUsers": "No se encontraron usuarios",
+    "roles": {
+      "read": "Solo Lectura",
+      "readwrite": "Leer y Escribir",
+      "admin": "Admin"
+    },
+    "roleDescription": {
+      "read": "Puede ver datos pero no editar",
+      "readwrite": "Puede crear y editar campañas",
+      "admin": "Acceso completo incluyendo área de Admin"
+    },
+    "role": "Rol"
   }
 }

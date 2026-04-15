@@ -117,8 +117,8 @@
     "allNetworks": "Alle netwerken"
   },
   "admin": {
-    "title": "Admin Paneel",
-    "subtitle": "Inventaris, prijzen en toeslagen beheren",
+    "title": "Beheer Paneel",
+    "subtitle": "Beheer inventaris, prijzen en toeslagen",
     "inventoryImport": "Inventaris Importeren",
     "cpmSurcharges": "CPM & Toeslagen",
     "countriesStores": "Landen & Winkels",
@@ -126,7 +126,32 @@
     "currencies": "Valuta's",
     "password": "Admin Wachtwoord",
     "enterPassword": "Voer het admin wachtwoord in",
-    "login": "Inloggen"
+    "login": "Inloggen",
+    "inventoryImportDesc": "Importeer JSON-bestand met winkelgegevens en AMC-waarden. Nieuwe landen worden automatisch aangemaakt.",
+    "networks": "Netwerken",
+    "users": "Gebruikers",
+    "settings": "Instellingen",
+    "totalStores": "Totaal Winkels",
+    "countries": "Landen",
+    "storesWithAmc": "Winkels met AMC",
+    "dropFileHere": "Bestand hier neerzetten of klikken",
+    "expectedJsonFormat": "Verwacht JSON-formaat",
+    "userManagement": "Gebruikersbeheer",
+    "globalSettings": "Algemene instellingen voor de DOOH-planningstool",
+    "importing": "Gegevens importeren...",
+    "importSuccess": "Import geslaagd",
+    "importFailed": "Import mislukt",
+    "storesCreated": "Winkels aangemaakt",
+    "storesUpdated": "Winkels bijgewerkt",
+    "totalProcessed": "Totaal verwerkt",
+    "newCountries": "Nieuwe landen",
+    "cpmAutoSurcharges": "CPM & Automatische Toeslagen",
+    "cpmAutoSurchargesDesc": "Configureer basis-CPM en automatische toeslagen per land",
+    "systemSettings": "Systeeminstellingen",
+    "contactReduction": "Contactreductie",
+    "contactReductionDesc": "Procentuele reductie van berekende contacten (impressies). Deze aanpassing wordt automatisch toegepast op alle berekeningen.",
+    "noUsersFound": "Geen gebruikers gevonden of admin-token ontbreekt",
+    "rolesOverview": "Rollen Overzicht"
   },
   "currency": {
     "title": "Valuta's",
@@ -211,8 +236,19 @@
     "title": "Gebruikers",
     "name": "Naam",
     "email": "E-mail",
-    "createdAt": "Aangemaakt op",
+    "createdAt": "Aangemaakt",
     "deleteUser": "Gebruiker Verwijderen",
-    "noUsers": "Geen gebruikers gevonden"
+    "noUsers": "Geen gebruikers gevonden",
+    "roles": {
+      "read": "Alleen Lezen",
+      "readwrite": "Lezen & Schrijven",
+      "admin": "Admin"
+    },
+    "roleDescription": {
+      "read": "Kan gegevens bekijken maar niet bewerken",
+      "readwrite": "Kan campagnes maken en bewerken",
+      "admin": "Volledige toegang inclusief Admin-gebied"
+    },
+    "role": "Rol"
   }
 }

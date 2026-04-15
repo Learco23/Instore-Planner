@@ -126,7 +126,32 @@
     "currencies": "Para Birimleri",
     "password": "Yönetici Şifresi",
     "enterPassword": "Lütfen yönetici şifresini girin",
-    "login": "Giriş Yap"
+    "login": "Giriş Yap",
+    "inventoryImportDesc": "Mağaza verileri ve AMC değerleri içeren JSON dosyasını içe aktarın. Yeni ülkeler otomatik olarak oluşturulur.",
+    "networks": "Ağlar",
+    "users": "Kullanıcılar",
+    "settings": "Ayarlar",
+    "totalStores": "Toplam Mağaza",
+    "countries": "Ülkeler",
+    "storesWithAmc": "AMC'li Mağazalar",
+    "dropFileHere": "Dosyayı buraya bırakın veya tıklayın",
+    "expectedJsonFormat": "Beklenen JSON Formatı",
+    "userManagement": "Kullanıcı Yönetimi",
+    "globalSettings": "DOOH planlama aracı için genel ayarlar",
+    "importing": "Veri içe aktarılıyor...",
+    "importSuccess": "İçe aktarma başarılı",
+    "importFailed": "İçe aktarma başarısız",
+    "storesCreated": "Oluşturulan mağazalar",
+    "storesUpdated": "Güncellenen mağazalar",
+    "totalProcessed": "Toplam işlenen",
+    "newCountries": "Yeni ülkeler",
+    "cpmAutoSurcharges": "CPM ve Otomatik Ek Ücretler",
+    "cpmAutoSurchargesDesc": "Ülke başına temel CPM ve otomatik ek ücretleri yapılandırın",
+    "systemSettings": "Sistem Ayarları",
+    "contactReduction": "İletişim Azaltma",
+    "contactReductionDesc": "Hesaplanan kişilerin (gösterimlerin) yüzde azaltılması. Bu ayarlama otomatik olarak tüm hesaplamalara uygulanır.",
+    "noUsersFound": "Kullanıcı bulunamadı veya yönetici token eksik",
+    "rolesOverview": "Rol Genel Bakış"
   },
   "currency": {
     "title": "Para Birimleri",
@@ -211,8 +236,19 @@
     "title": "Kullanıcılar",
     "name": "Ad",
     "email": "E-posta",
-    "createdAt": "Oluşturulma Tarihi",
+    "createdAt": "Oluşturuldu",
     "deleteUser": "Kullanıcıyı Sil",
-    "noUsers": "Kullanıcı bulunamadı"
+    "noUsers": "Kullanıcı bulunamadı",
+    "roles": {
+      "read": "Sadece Okuma",
+      "readwrite": "Okuma ve Yazma",
+      "admin": "Yönetici"
+    },
+    "roleDescription": {
+      "read": "Verileri görüntüleyebilir ancak düzenleyemez",
+      "readwrite": "Kampanya oluşturabilir ve düzenleyebilir",
+      "admin": "Yönetici alanı dahil tam erişim"
+    },
+    "role": "Rol"
   }
 }

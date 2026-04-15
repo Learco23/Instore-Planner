@@ -118,15 +118,40 @@
   },
   "admin": {
     "title": "Admin Panel",
-    "subtitle": "Készlet, árak és felárak kezelése",
-    "inventoryImport": "Készlet Importálás",
-    "cpmSurcharges": "CPM és Felárak",
+    "subtitle": "Készlet, árak és pótdíjak kezelése",
+    "inventoryImport": "Készlet Import",
+    "cpmSurcharges": "CPM és Pótdíjak",
     "countriesStores": "Országok és Üzletek",
-    "selectableSurcharges": "Választható Felárak",
-    "currencies": "Pénznemek",
+    "selectableSurcharges": "Választható Pótdíjak",
+    "currencies": "Valuták",
     "password": "Admin Jelszó",
     "enterPassword": "Kérjük, adja meg az admin jelszót",
-    "login": "Bejelentkezés"
+    "login": "Bejelentkezés",
+    "inventoryImportDesc": "Importáljon JSON fájlt üzletadatokkal és AMC értékekkel. Az új országok automatikusan létrejönnek.",
+    "networks": "Hálózatok",
+    "users": "Felhasználók",
+    "settings": "Beállítások",
+    "totalStores": "Összes Üzlet",
+    "countries": "Országok",
+    "storesWithAmc": "AMC-s Üzletek",
+    "dropFileHere": "Húzza ide a fájlt vagy kattintson",
+    "expectedJsonFormat": "Várt JSON formátum",
+    "userManagement": "Felhasználókezelés",
+    "globalSettings": "A DOOH tervezőeszköz globális beállításai",
+    "importing": "Adatok importálása...",
+    "importSuccess": "Import sikeres",
+    "importFailed": "Import sikertelen",
+    "storesCreated": "Létrehozott üzletek",
+    "storesUpdated": "Frissített üzletek",
+    "totalProcessed": "Összes feldolgozott",
+    "newCountries": "Új országok",
+    "cpmAutoSurcharges": "CPM és Automatikus Pótdíjak",
+    "cpmAutoSurchargesDesc": "Alap CPM és automatikus pótdíjak konfigurálása országonként",
+    "systemSettings": "Rendszerbeállítások",
+    "contactReduction": "Kontakt Csökkentés",
+    "contactReductionDesc": "A kiszámított kontaktok (megjelenítések) százalékos csökkentése. Ez a beállítás automatikusan alkalmazásra kerül minden számításnál.",
+    "noUsersFound": "Nem található felhasználó vagy hiányzik az admin token",
+    "rolesOverview": "Szerepkörök Áttekintése"
   },
   "currency": {
     "title": "Pénznemek",
@@ -213,6 +238,17 @@
     "email": "E-mail",
     "createdAt": "Létrehozva",
     "deleteUser": "Felhasználó Törlése",
-    "noUsers": "Nem található felhasználó"
+    "noUsers": "Nem található felhasználó",
+    "roles": {
+      "read": "Csak Olvasás",
+      "readwrite": "Olvasás és Írás",
+      "admin": "Admin"
+    },
+    "roleDescription": {
+      "read": "Megtekintheti az adatokat, de nem szerkesztheti",
+      "readwrite": "Kampányokat hozhat létre és szerkeszthet",
+      "admin": "Teljes hozzáférés, beleértve az Admin területet"
+    },
+    "role": "Szerep"
   }
 }

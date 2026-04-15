@@ -521,9 +521,9 @@ const AdminPage = () => {
     <div className="p-6 max-w-7xl mx-auto">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-[#0A0A0A]" style={{ fontFamily: 'Manrope' }}>
-          Admin Panel
+          {t('admin.title', 'Admin Panel')}
         </h1>
-        <p className="text-[#5E6470]">Inventar, Preise und Aufschläge verwalten</p>
+        <p className="text-[#5E6470]">{t('admin.subtitle', 'Inventar, Preise und Aufschläge verwalten')}</p>
       </div>
 
       <Tabs defaultValue="inventory" className="space-y-4">
@@ -533,56 +533,56 @@ const AdminPage = () => {
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Database className="w-4 h-4 mr-2" />
-            {t('admin.inventoryImport')}
+            {t('admin.inventoryImport', 'Inventar Import')}
           </TabsTrigger>
           <TabsTrigger 
             value="pricing" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <DollarSign className="w-4 h-4 mr-2" />
-            {t('admin.cpmSurcharges')}
+            {t('admin.cpmSurcharges', 'CPM & Aufschläge')}
           </TabsTrigger>
           <TabsTrigger 
             value="countries" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Globe2 className="w-4 h-4 mr-2" />
-            {t('admin.countriesStores')}
+            {t('admin.countriesStores', 'Länder & Stores')}
           </TabsTrigger>
           <TabsTrigger 
             value="surcharges" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Zap className="w-4 h-4 mr-2" />
-            {t('admin.selectableSurcharges')}
+            {t('admin.selectableSurcharges', 'Wählbare Aufschläge')}
           </TabsTrigger>
           <TabsTrigger 
             value="networks" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Network className="w-4 h-4 mr-2" />
-            Netze
+            {t('admin.networks', 'Netze')}
           </TabsTrigger>
           <TabsTrigger 
             value="currencies" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Coins className="w-4 h-4 mr-2" />
-            {t('admin.currencies')}
+            {t('admin.currencies', 'Währungen')}
           </TabsTrigger>
           <TabsTrigger 
             value="users" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Users className="w-4 h-4 mr-2" />
-            Benutzer
+            {t('admin.users', 'Benutzer')}
           </TabsTrigger>
           <TabsTrigger 
             value="settings" 
             className="data-[state=active]:bg-[#DF0000] data-[state=active]:text-white rounded-sm"
           >
             <Settings className="w-4 h-4 mr-2" />
-            Einstellungen
+            {t('admin.settings', 'Einstellungen')}
           </TabsTrigger>
         </TabsList>
 
@@ -592,10 +592,10 @@ const AdminPage = () => {
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
                 <Upload className="w-5 h-5" />
-                Inventar Import
+                {t('admin.inventoryImport', 'Inventar Import')}
               </CardTitle>
               <p className="text-sm text-[#5E6470]">
-                JSON-Datei mit Store-Daten und AMC-Werten importieren. Neue Länder werden automatisch erstellt.
+                {t('admin.inventoryImportDesc', 'JSON-Datei mit Store-Daten und AMC-Werten importieren. Neue Länder werden automatisch erstellt.')}
               </p>
             </CardHeader>
             <CardContent>
@@ -615,14 +615,14 @@ const AdminPage = () => {
                   {importing ? (
                     <div className="flex flex-col items-center gap-3">
                       <Loader2 className="w-12 h-12 animate-spin text-[#DF0000]" />
-                      <p className="text-[#5E6470]">Importiere Daten...</p>
+                      <p className="text-[#5E6470]">{t('admin.importing', 'Importiere Daten...')}</p>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center gap-3">
                       <Upload className="w-12 h-12 text-[#5E6470]" />
                       <div>
-                        <p className="font-medium">Datei hier ablegen oder klicken</p>
-                        <p className="text-sm text-[#5E6470]">JSON, CSV oder Excel (max. 50MB)</p>
+                        <p className="font-medium">{t('admin.dropFileHere', 'Datei hier ablegen oder klicken')}</p>
+                        <p className="text-sm text-[#5E6470]">JSON, CSV, Excel (max. 50MB)</p>
                       </div>
                     </div>
                   )}
@@ -640,19 +640,19 @@ const AdminPage = () => {
                       <div>
                         {importResult.success ? (
                           <>
-                            <p className="font-medium text-[#10B981]">Import erfolgreich</p>
+                            <p className="font-medium text-[#10B981]">{t('admin.importSuccess', 'Import erfolgreich')}</p>
                             <ul className="text-sm text-[#5E6470] mt-1 space-y-1">
-                              <li>Stores erstellt: {importResult.created}</li>
-                              <li>Stores aktualisiert: {importResult.updated}</li>
-                              <li>Gesamt verarbeitet: {importResult.total_processed}</li>
+                              <li>{t('admin.storesCreated', 'Stores erstellt')}: {importResult.created}</li>
+                              <li>{t('admin.storesUpdated', 'Stores aktualisiert')}: {importResult.updated}</li>
+                              <li>{t('admin.totalProcessed', 'Gesamt verarbeitet')}: {importResult.total_processed}</li>
                               {importResult.countries_created?.length > 0 && (
-                                <li>Neue Länder: {importResult.countries_created.join(', ')}</li>
+                                <li>{t('admin.newCountries', 'Neue Länder')}: {importResult.countries_created.join(', ')}</li>
                               )}
                             </ul>
                           </>
                         ) : (
                           <>
-                            <p className="font-medium text-[#EF4444]">Import fehlgeschlagen</p>
+                            <p className="font-medium text-[#EF4444]">{t('admin.importFailed', 'Import fehlgeschlagen')}</p>
                             <p className="text-sm text-[#5E6470] mt-1">{importResult.error}</p>
                           </>
                         )}
@@ -665,23 +665,23 @@ const AdminPage = () => {
                 <div className="grid grid-cols-3 gap-4">
                   <div className="p-4 bg-[#F9FAFB] rounded-sm">
                     <p className="text-2xl font-bold text-[#DF0000]">{stores.length}</p>
-                    <p className="text-sm text-[#5E6470]">Stores gesamt</p>
+                    <p className="text-sm text-[#5E6470]">{t('admin.totalStores', 'Stores gesamt')}</p>
                   </div>
                   <div className="p-4 bg-[#F9FAFB] rounded-sm">
                     <p className="text-2xl font-bold text-[#DF0000]">{countries.length}</p>
-                    <p className="text-sm text-[#5E6470]">Länder</p>
+                    <p className="text-sm text-[#5E6470]">{t('admin.countries', 'Länder')}</p>
                   </div>
                   <div className="p-4 bg-[#F9FAFB] rounded-sm">
                     <p className="text-2xl font-bold text-[#DF0000]">
                       {stores.filter(s => s.amc_data && typeof s.amc_data === 'object' && Object.keys(s.amc_data).length > 0).length}
                     </p>
-                    <p className="text-sm text-[#5E6470]">Stores mit AMC</p>
+                    <p className="text-sm text-[#5E6470]">{t('admin.storesWithAmc', 'Stores mit AMC')}</p>
                   </div>
                 </div>
 
                 {/* Format Info */}
                 <div className="p-4 bg-[#F9FAFB] rounded-sm">
-                  <p className="font-medium mb-2">Erwartetes JSON-Format:</p>
+                  <p className="font-medium mb-2">{t('admin.expectedJsonFormat', 'Erwartetes JSON-Format')}:</p>
                   <pre className="text-xs bg-white p-3 rounded-sm overflow-x-auto border border-[#E5E7EB]">
 {`{
   "players": [
@@ -717,10 +717,10 @@ const AdminPage = () => {
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
                 <Settings className="w-5 h-5" />
-                CPM & Automatische Aufschläge
+                {t('admin.cpmAutoSurcharges', 'CPM & Automatische Aufschläge')}
               </CardTitle>
               <p className="text-sm text-[#5E6470]">
-                Basis-CPM und automatische Aufschläge pro Land konfigurieren
+                {t('admin.cpmAutoSurchargesDesc', 'Basis-CPM und automatische Aufschläge pro Land konfigurieren')}
               </p>
             </CardHeader>
             <CardContent>
@@ -1408,32 +1408,32 @@ const AdminPage = () => {
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
                 <Users className="w-5 h-5" />
-                Benutzerverwaltung
+                {t('admin.userManagement', 'Benutzerverwaltung')}
               </CardTitle>
             </CardHeader>
             <CardContent>
               {users.length === 0 ? (
                 <div className="text-center py-8 text-[#5E6470]">
                   <Users className="w-12 h-12 mx-auto mb-4 opacity-30" />
-                  <p>Keine Benutzer gefunden oder Admin-Token fehlt</p>
+                  <p>{t('admin.noUsersFound', 'Keine Benutzer gefunden oder Admin-Token fehlt')}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   {/* Role Legend */}
                   <div className="mb-4 p-3 bg-[#F9FAFB] rounded-sm border border-[#E5E7EB]">
-                    <p className="text-xs font-semibold text-[#5E6470] mb-2">Rollen-Übersicht:</p>
+                    <p className="text-xs font-semibold text-[#5E6470] mb-2">{t('admin.rolesOverview', 'Rollen-Übersicht')}:</p>
                     <div className="flex flex-wrap gap-4 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded bg-[#E5E7EB] text-[#5E6470]">Nur Lesen</span>
-                        <span className="text-[#5E6470]">= Kann Daten ansehen, aber nichts bearbeiten</span>
+                        <span className="px-2 py-0.5 rounded bg-[#E5E7EB] text-[#5E6470]">{t('users.roles.read', 'Nur Lesen')}</span>
+                        <span className="text-[#5E6470]">= {t('users.roleDescription.read', 'Kann Daten ansehen, aber nichts bearbeiten')}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded bg-[#0055FF] text-white">Lesen & Schreiben</span>
-                        <span className="text-[#5E6470]">= Kann Kampagnen erstellen und bearbeiten</span>
+                        <span className="px-2 py-0.5 rounded bg-[#0055FF] text-white">{t('users.roles.readwrite', 'Lesen & Schreiben')}</span>
+                        <span className="text-[#5E6470]">= {t('users.roleDescription.readwrite', 'Kann Kampagnen erstellen und bearbeiten')}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded bg-[#DF0000] text-white">Admin</span>
-                        <span className="text-[#5E6470]">= Voller Zugriff inkl. Admin-Bereich</span>
+                        <span className="px-2 py-0.5 rounded bg-[#DF0000] text-white">{t('users.roles.admin', 'Admin')}</span>
+                        <span className="text-[#5E6470]">= {t('users.roleDescription.admin', 'Voller Zugriff inkl. Admin-Bereich')}</span>
                       </div>
                     </div>
                   </div>
@@ -1441,11 +1441,11 @@ const AdminPage = () => {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-[#E5E7EB]">
-                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Name</th>
-                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">E-Mail</th>
-                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Rolle</th>
-                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Erstellt</th>
-                        <th className="text-right py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">Aktionen</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">{t('users.name', 'Name')}</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">{t('users.email', 'E-Mail')}</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">{t('users.role', 'Rolle')}</th>
+                        <th className="text-left py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">{t('users.createdAt', 'Erstellt')}</th>
+                        <th className="text-right py-3 px-4 text-[10px] uppercase tracking-wider text-[#5E6470] font-semibold">{t('common.actions', 'Aktionen')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1521,10 +1521,10 @@ const AdminPage = () => {
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
                 <Settings className="w-5 h-5" />
-                Systemeinstellungen
+                {t('admin.systemSettings', 'Systemeinstellungen')}
               </CardTitle>
               <p className="text-sm text-[#5E6470]">
-                Globale Einstellungen für das DOOH Planungstool
+                {t('admin.globalSettings', 'Globale Einstellungen für das DOOH Planungstool')}
               </p>
             </CardHeader>
             <CardContent>
@@ -1533,10 +1533,9 @@ const AdminPage = () => {
                 <div className="p-4 border border-[#E5E7EB] rounded-sm">
                   <div className="flex items-start justify-between">
                     <div>
-                      <h3 className="font-semibold text-[#0A0A0A]">Kontaktreduktion</h3>
+                      <h3 className="font-semibold text-[#0A0A0A]">{t('admin.contactReduction', 'Kontaktreduktion')}</h3>
                       <p className="text-sm text-[#5E6470] mt-1">
-                        Prozentuale Reduktion der berechneten Kontakte (Impressions). 
-                        Diese Anpassung wird automatisch auf alle Berechnungen angewendet.
+                        {t('admin.contactReductionDesc', 'Prozentuale Reduktion der berechneten Kontakte (Impressions). Diese Anpassung wird automatisch auf alle Berechnungen angewendet.')}
                       </p>
                     </div>
                   </div>

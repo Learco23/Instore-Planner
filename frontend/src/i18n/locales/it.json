@@ -126,7 +126,32 @@
     "currencies": "Valute",
     "password": "Password Admin",
     "enterPassword": "Inserisci la password admin",
-    "login": "Accedi"
+    "login": "Accedi",
+    "inventoryImportDesc": "Importa file JSON con dati del negozio e valori AMC. I nuovi paesi verranno creati automaticamente.",
+    "networks": "Reti",
+    "users": "Utenti",
+    "settings": "Impostazioni",
+    "totalStores": "Negozi Totali",
+    "countries": "Paesi",
+    "storesWithAmc": "Negozi con AMC",
+    "dropFileHere": "Trascina il file qui o clicca",
+    "expectedJsonFormat": "Formato JSON previsto",
+    "userManagement": "Gestione Utenti",
+    "globalSettings": "Impostazioni globali per lo strumento di pianificazione DOOH",
+    "importing": "Importazione dati...",
+    "importSuccess": "Importazione riuscita",
+    "importFailed": "Importazione fallita",
+    "storesCreated": "Negozi creati",
+    "storesUpdated": "Negozi aggiornati",
+    "totalProcessed": "Totale elaborato",
+    "newCountries": "Nuovi paesi",
+    "cpmAutoSurcharges": "CPM e Supplementi Automatici",
+    "cpmAutoSurchargesDesc": "Configura CPM base e supplementi automatici per paese",
+    "systemSettings": "Impostazioni di Sistema",
+    "contactReduction": "Riduzione Contatti",
+    "contactReductionDesc": "Riduzione percentuale dei contatti calcolati (impressioni). Questa modifica viene applicata automaticamente a tutti i calcoli.",
+    "noUsersFound": "Nessun utente trovato o token admin mancante",
+    "rolesOverview": "Panoramica Ruoli"
   },
   "currency": {
     "title": "Valute",
@@ -210,9 +235,20 @@
   "users": {
     "title": "Utenti",
     "name": "Nome",
-    "email": "E-mail",
-    "createdAt": "Creato il",
+    "email": "Email",
+    "createdAt": "Creato",
     "deleteUser": "Elimina Utente",
-    "noUsers": "Nessun utente trovato"
+    "noUsers": "Nessun utente trovato",
+    "roles": {
+      "read": "Solo Lettura",
+      "readwrite": "Leggi e Scrivi",
+      "admin": "Admin"
+    },
+    "roleDescription": {
+      "read": "Può visualizzare i dati ma non modificarli",
+      "readwrite": "Può creare e modificare campagne",
+      "admin": "Accesso completo inclusa area Admin"
+    },
+    "role": "Ruolo"
   }
 }

@@ -130,7 +130,32 @@
     "currencies": "Currencies",
     "password": "Admin Password",
     "enterPassword": "Please enter the admin password",
-    "login": "Login"
+    "login": "Login",
+    "inventoryImportDesc": "Import JSON file with store data and AMC values. New countries will be created automatically.",
+    "networks": "Networks",
+    "users": "Users",
+    "settings": "Settings",
+    "totalStores": "Total Stores",
+    "countries": "Countries",
+    "storesWithAmc": "Stores with AMC",
+    "dropFileHere": "Drop file here or click",
+    "expectedJsonFormat": "Expected JSON Format",
+    "userManagement": "User Management",
+    "globalSettings": "Global settings for the DOOH planning tool",
+    "importing": "Importing data...",
+    "importSuccess": "Import successful",
+    "importFailed": "Import failed",
+    "storesCreated": "Stores created",
+    "storesUpdated": "Stores updated",
+    "totalProcessed": "Total processed",
+    "newCountries": "New countries",
+    "cpmAutoSurcharges": "CPM & Automatic Surcharges",
+    "cpmAutoSurchargesDesc": "Configure base CPM and automatic surcharges per country",
+    "systemSettings": "System Settings",
+    "contactReduction": "Contact Reduction",
+    "contactReductionDesc": "Percentage reduction of calculated contacts (impressions). This adjustment is automatically applied to all calculations.",
+    "noUsersFound": "No users found or admin token missing",
+    "rolesOverview": "Roles Overview"
   },
   "currency": {
     "title": "Currencies",
@@ -224,8 +249,19 @@
     "title": "Users",
     "name": "Name",
     "email": "Email",
-    "createdAt": "Created At",
+    "createdAt": "Created",
     "deleteUser": "Delete User",
-    "noUsers": "No users found"
+    "noUsers": "No users found",
+    "roles": {
+      "read": "Read Only",
+      "readwrite": "Read & Write",
+      "admin": "Admin"
+    },
+    "roleDescription": {
+      "read": "Can view data but cannot edit",
+      "readwrite": "Can create and edit campaigns",
+      "admin": "Full access including Admin area"
+    },
+    "role": "Role"
   }
 }
