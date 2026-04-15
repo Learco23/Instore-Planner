@@ -5,9 +5,11 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
-import { getStores, getCountries, deleteStore, getNetworks } from '../services/api';
+import { Label } from '../components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
+import { getStores, getCountries, deleteStore, getNetworks, getScreenPackages, createScreenPackage, updateScreenPackage, deleteScreenPackage } from '../services/api';
 import { toast } from 'sonner';
-import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square } from 'lucide-react';
+import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 import * as XLSX from 'xlsx';
 
@@ -16,12 +18,19 @@ const StoresPage = () => {
   const [stores, setStores] = useState([]);
   const [countries, setCountries] = useState([]);
   const [networks, setNetworks] = useState([]);
+  const [screenPackages, setScreenPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCountry, setFilterCountry] = useState('all');
   const [filterNetwork, setFilterNetwork] = useState('all');
+  const [filterPackage, setFilterPackage] = useState('all');
   const [filterCity, setFilterCity] = useState('');
   const [selectedStores, setSelectedStores] = useState(new Set());
+  
+  // Package dialog state
+  const [packageDialogOpen, setPackageDialogOpen] = useState(false);
+  const [editingPackage, setEditingPackage] = useState(null);
+  const [packageForm, setPackageForm] = useState({ name: '', description: '' });
 
   useEffect(() => {
     fetchData();
@@ -35,6 +44,14 @@ const StoresPage = () => {
     try {
       const countriesRes = await getCountries();
       setCountries(countriesRes.data);
+      
+      // Fetch screen packages
+      try {
+        const packagesRes = await getScreenPackages();
+        setScreenPackages(packagesRes.data || []);
+      } catch (e) {
+        console.log('Screen packages not loaded');
+      }
       
       // Fetch networks (needs admin token from localStorage)
       const token = localStorage.getItem('adminToken');
@@ -91,7 +108,15 @@ const StoresPage = () => {
                          store.city.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          store.zip.includes(searchTerm);
     const matchesNetwork = filterNetwork === 'all' || store.network === filterNetwork;
-    return matchesSearch && matchesNetwork;
+    
+    // Filter by package
+    let matchesPackage = true;
+    if (filterPackage !== 'all') {
+      const pkg = screenPackages.find(p => p.id === filterPackage);
+      matchesPackage = pkg ? pkg.store_ids.includes(store.id) : true;
+    }
+    
+    return matchesSearch && matchesNetwork && matchesPackage;
   });
 
   // Get unique networks from loaded stores for filter dropdown
@@ -99,6 +124,75 @@ const StoresPage = () => {
 
   // Get unique cities for filter
   const cities = [...new Set(stores.map(s => s.city))].sort();
+
+  // Package management functions
+  const handleCreatePackage = () => {
+    if (selectedStores.size === 0) {
+      toast.error(t('stores.selectStoresFirst', 'Bitte wählen Sie zuerst Stores aus'));
+      return;
+    }
+    setEditingPackage(null);
+    setPackageForm({ name: '', description: '' });
+    setPackageDialogOpen(true);
+  };
+
+  const handleEditPackage = (pkg) => {
+    setEditingPackage(pkg);
+    setPackageForm({ name: pkg.name, description: pkg.description || '' });
+    // Select stores from this package
+    setSelectedStores(new Set(pkg.store_ids));
+    setPackageDialogOpen(true);
+  };
+
+  const handleSavePackage = async () => {
+    if (!packageForm.name.trim()) {
+      toast.error(t('stores.packageNameRequired', 'Paketname ist erforderlich'));
+      return;
+    }
+
+    try {
+      const storeIds = Array.from(selectedStores);
+      
+      if (editingPackage) {
+        // Update existing package
+        await updateScreenPackage(editingPackage.id, {
+          name: packageForm.name,
+          description: packageForm.description,
+          store_ids: storeIds
+        });
+        toast.success(t('stores.packageUpdated', 'Paket aktualisiert'));
+      } else {
+        // Create new package
+        await createScreenPackage({
+          name: packageForm.name,
+          description: packageForm.description,
+          store_ids: storeIds
+        });
+        toast.success(t('stores.packageCreated', 'Paket erstellt'));
+      }
+
+      // Refresh packages
+      const packagesRes = await getScreenPackages();
+      setScreenPackages(packagesRes.data || []);
+      setPackageDialogOpen(false);
+      setSelectedStores(new Set());
+    } catch (error) {
+      toast.error(t('stores.packageSaveError', 'Fehler beim Speichern des Pakets'));
+    }
+  };
+
+  const handleDeletePackage = async (pkg) => {
+    if (!window.confirm(t('stores.deletePackageConfirm', 'Dieses Paket löschen?'))) return;
+    
+    try {
+      await deleteScreenPackage(pkg.id);
+      setScreenPackages(screenPackages.filter(p => p.id !== pkg.id));
+      if (filterPackage === pkg.id) setFilterPackage('all');
+      toast.success(t('stores.packageDeleted', 'Paket gelöscht'));
+    } catch (error) {
+      toast.error(t('stores.packageDeleteError', 'Fehler beim Löschen des Pakets'));
+    }
+  };
 
   // Selection handlers
   const toggleStoreSelection = (storeId) => {
@@ -208,7 +302,18 @@ const StoresPage = () => {
           </p>
         </div>
         {/* Download Buttons */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          {/* Create Package from Selection */}
+          <Button
+            onClick={handleCreatePackage}
+            disabled={selectedStores.size === 0}
+            variant="outline"
+            className="rounded-sm border-[#F59E0B] text-[#F59E0B] hover:bg-[#F59E0B] hover:text-white"
+            data-testid="create-package-btn"
+          >
+            <Package className="w-4 h-4 mr-2" />
+            {t('stores.createPackage', 'Paket erstellen')} ({selectedStores.size})
+          </Button>
           {/* Export Filtered */}
           <Button
             onClick={handleExportFiltered}
@@ -272,6 +377,22 @@ const StoresPage = () => {
                 ))}
               </SelectContent>
             </Select>
+            <Select value={filterPackage} onValueChange={setFilterPackage}>
+              <SelectTrigger className="w-full sm:w-[200px] rounded-sm border-[#F59E0B]" data-testid="filter-package-select">
+                <SelectValue placeholder={t('stores.allPackages', 'Alle Pakete')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('stores.allPackages', 'Alle Pakete')}</SelectItem>
+                {screenPackages.map((pkg) => (
+                  <SelectItem key={pkg.id} value={pkg.id}>
+                    <span className="flex items-center gap-2">
+                      <Package className="w-3 h-3" />
+                      {pkg.name} ({pkg.store_count || pkg.store_ids?.length || 0})
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button 
               variant="outline" 
               onClick={fetchStores}
@@ -283,6 +404,47 @@ const StoresPage = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Screen Packages Overview */}
+      {screenPackages.length > 0 && (
+        <Card className="border-[#F59E0B]/30 rounded-sm shadow-sm bg-[#FFFBEB]">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg font-semibold flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
+              <Package className="w-5 h-5 text-[#F59E0B]" />
+              {t('stores.screenPackages', 'Screen-Pakete')} ({screenPackages.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {screenPackages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  className="flex items-center gap-2 px-3 py-2 bg-white border border-[#F59E0B]/30 rounded-sm"
+                >
+                  <span className="text-sm font-medium">{pkg.name}</span>
+                  <span className="text-xs text-[#5E6470]">({pkg.store_count || pkg.store_ids?.length || 0} Stores)</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0 hover:bg-[#F59E0B]/10"
+                    onClick={() => handleEditPackage(pkg)}
+                  >
+                    <Edit2 className="w-3 h-3 text-[#F59E0B]" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0 hover:bg-red-50"
+                    onClick={() => handleDeletePackage(pkg)}
+                  >
+                    <Trash2 className="w-3 h-3 text-red-500" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Map */}
@@ -419,6 +581,70 @@ const StoresPage = () => {
           })}
         </div>
       )}
+
+      {/* Package Dialog */}
+      <Dialog open={packageDialogOpen} onOpenChange={setPackageDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2" style={{ fontFamily: 'Manrope' }}>
+              <Package className="w-5 h-5 text-[#F59E0B]" />
+              {editingPackage 
+                ? t('stores.editPackage', 'Paket bearbeiten')
+                : t('stores.createPackage', 'Neues Paket erstellen')
+              }
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="packageName">{t('stores.packageName', 'Paketname')}</Label>
+              <Input
+                id="packageName"
+                value={packageForm.name}
+                onChange={(e) => setPackageForm({ ...packageForm, name: e.target.value })}
+                placeholder={t('stores.packageNamePlaceholder', 'z.B. Premium Standorte')}
+                className="rounded-sm"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="packageDesc">{t('stores.packageDescription', 'Beschreibung (optional)')}</Label>
+              <Input
+                id="packageDesc"
+                value={packageForm.description}
+                onChange={(e) => setPackageForm({ ...packageForm, description: e.target.value })}
+                placeholder={t('stores.packageDescPlaceholder', 'Kurze Beschreibung des Pakets')}
+                className="rounded-sm"
+              />
+            </div>
+            <div className="p-3 bg-[#F9FAFB] rounded-sm">
+              <p className="text-sm text-[#5E6470]">
+                <strong className="text-[#0A0A0A]">{selectedStores.size}</strong> {t('stores.storesSelected', 'Stores ausgewählt')}
+              </p>
+              {editingPackage && (
+                <p className="text-xs text-[#F59E0B] mt-1">
+                  {t('stores.editPackageHint', 'Ändern Sie die Auswahl in der Store-Liste vor dem Speichern')}
+                </p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPackageDialogOpen(false)}
+              className="rounded-sm"
+            >
+              {t('common.cancel', 'Abbrechen')}
+            </Button>
+            <Button
+              onClick={handleSavePackage}
+              disabled={!packageForm.name.trim() || selectedStores.size === 0}
+              className="bg-[#F59E0B] hover:bg-[#D97706] text-white rounded-sm"
+            >
+              <Save className="w-4 h-4 mr-2" />
+              {t('common.save', 'Speichern')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

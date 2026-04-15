@@ -69,6 +69,13 @@ export const createSurcharge = (data) => axios.post(`${API}/surcharges`, data);
 export const updateSurcharge = (id, data) => axios.put(`${API}/surcharges/${id}`, data);
 export const deleteSurcharge = (id) => axios.delete(`${API}/surcharges/${id}`);
 
+// Screen Packages (Store Bundles)
+export const getScreenPackages = () => axios.get(`${API}/screen-packages`);
+export const getScreenPackage = (id) => axios.get(`${API}/screen-packages/${id}`);
+export const createScreenPackage = (data) => axios.post(`${API}/screen-packages`, data);
+export const updateScreenPackage = (id, data) => axios.put(`${API}/screen-packages/${id}`, data);
+export const deleteScreenPackage = (id) => axios.delete(`${API}/screen-packages/${id}`);
+
 // Season Rules
 export const getSeasonRules = (params) => axios.get(`${API}/season-rules`, { params });
 export const createSeasonRule = (data) => axios.post(`${API}/season-rules`, data);

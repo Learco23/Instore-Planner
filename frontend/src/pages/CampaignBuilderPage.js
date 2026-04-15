@@ -28,6 +28,7 @@ import {
   exportCampaign,
   syncToSalesforce,
   importStoresCsvSelection,
+  getScreenPackages,
   getSurcharges,
   getCPMSettings,
   getCurrencySettings
@@ -111,6 +112,7 @@ const CampaignBuilderPage = () => {
   const [availableSurcharges, setAvailableSurcharges] = useState([]);
   const [cpmSettings, setCpmSettings] = useState([]);
   const [currencies, setCurrencies] = useState([]);
+  const [screenPackages, setScreenPackages] = useState([]);
 
   const [campaign, setCampaign] = useState({
     name: '',
@@ -147,6 +149,7 @@ const CampaignBuilderPage = () => {
     filter_brands: [],
     filter_networks: [],  // Sub Net / Network filter
     filter_contact_classes: [],
+    filter_screen_package: '',  // Screen package filter
     // Discount structure
     discount_percent: 0,
     ae_percent: 0,
@@ -192,12 +195,13 @@ const CampaignBuilderPage = () => {
 
   const fetchInitialData = async () => {
     try {
-      const [customersRes, countriesRes, surchargesRes, cpmSettingsRes, currenciesRes] = await Promise.all([
+      const [customersRes, countriesRes, surchargesRes, cpmSettingsRes, currenciesRes, packagesRes] = await Promise.all([
         getCustomers(),
         getCountries(),
         getSurcharges(),
         getCPMSettings(),
-        getCurrencySettings()
+        getCurrencySettings(),
+        getScreenPackages()
       ]);
       setCustomers(customersRes.data);
       setCountries(countriesRes.data);
@@ -205,6 +209,7 @@ const CampaignBuilderPage = () => {
       setAvailableSurcharges(surchargesRes.data.filter(s => s.active && !s.auto));
       setCpmSettings(cpmSettingsRes.data);
       setCurrencies(currenciesRes.data);
+      setScreenPackages(packagesRes.data || []);
     } catch (error) {
       toast.error('Daten konnten nicht geladen werden');
     } finally {
@@ -1565,6 +1570,47 @@ const CampaignBuilderPage = () => {
                     ))}
                   </div>
                 </div>
+
+                {/* Screen Packages */}
+                {screenPackages.length > 0 && (
+                  <div className="space-y-2">
+                    <Label className="text-xs text-[#5E6470]">Screen-Paket</Label>
+                    <Select 
+                      value={lineItemForm.filter_screen_package || ''} 
+                      onValueChange={(value) => {
+                        setLineItemForm({ ...lineItemForm, filter_screen_package: value === 'none' ? '' : value });
+                        // If a package is selected, auto-select the stores from that package
+                        if (value && value !== 'none') {
+                          const pkg = screenPackages.find(p => p.id === value);
+                          if (pkg && pkg.store_ids) {
+                            setLineItemForm(prev => ({ 
+                              ...prev, 
+                              filter_screen_package: value,
+                              selected_stores: pkg.store_ids 
+                            }));
+                          }
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="w-full rounded-sm border-[#F59E0B] bg-white">
+                        <SelectValue placeholder="Paket wählen..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Kein Paket</SelectItem>
+                        {screenPackages.map((pkg) => (
+                          <SelectItem key={pkg.id} value={pkg.id}>
+                            {pkg.name} ({pkg.store_count || pkg.store_ids?.length || 0} Stores)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {lineItemForm.filter_screen_package && (
+                      <p className="text-[10px] text-[#F59E0B]">
+                        Stores aus diesem Paket werden automatisch ausgewählt
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* Contact Class */}
                 <div className="space-y-2">

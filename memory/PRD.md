@@ -2,6 +2,21 @@
 
 ## Last Updated: April 14, 2026
 
+## Session Summary (April 15, 2026) - Part 4
+- ✅ **Tool Umbenennung** zu "RM Instore Planner"
+- ✅ **Footer Copyright** hinzugefügt: "© 2026 All rights reserved by Learco Oestereich"
+- ✅ **Screen-Pakete Feature** implementiert:
+  - Pakete erstellen aus ausgewählten Stores in der Standortübersicht
+  - Pakete filtern und verwalten (bearbeiten, löschen)
+  - Paket-Filter im Line Item Dialog im Campaign Builder
+  - Automatische Store-Auswahl wenn Paket ausgewählt wird
+- ✅ **Excel Export Formatierung** verbessert:
+  - Unterschiedliche Spalten je nach Berechnungsmodus:
+    - SOV-Planung: "Share of Voice" + "playouts campaign" Spalten
+    - Frequenz-Planung: "Playouts per hour" + "playouts campaign" Spalten
+    - Programmatic Guaranteed: "SSP" Spalte
+  - Spaltenreihenfolge wie in der Vorlage
+
 ## Session Summary (April 14, 2026) - Part 3
 - ✅ Implemented **Inventory Download** Feature on StoresPage
   - Checkbox per Store für Einzelauswahl

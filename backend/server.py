@@ -371,6 +371,26 @@ class StoreFilterRequest(BaseModel):
     brands: Optional[List[str]] = None
     contact_classes: Optional[List[int]] = None
 
+# Screen Packages (Store Bundles) for reusable store selections
+class ScreenPackageCreate(BaseModel):
+    name: str
+    description: str = ""
+    store_ids: List[str] = []  # List of store IDs in this package
+
+class ScreenPackageUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    store_ids: Optional[List[str]] = None
+
+class ScreenPackageResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    store_ids: List[str]
+    store_count: int
+    created_at: str
+    updated_at: str
+
 # ============== AUTH HELPERS ==============
 
 def hash_password(password: str) -> str:
@@ -2432,18 +2452,31 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
         ws.write('B10', total_gross, currency_format)
         
         # Row 13: Column Headers (matching template structure)
+        # Determine which columns to show based on calculation mode of line items
         row = 12  # 0-indexed, so row 13
         
+        # Check if any line items use specific calculation modes
+        has_sov_items = any(li.get("calculation_mode") == "auto" and li.get("target_sov", 100) < 100 for li in line_items)
+        has_frequency_items = any(li.get("calculation_mode") == "manual_frequency" for li in line_items)
+        
         if is_programmatic:
-            # Programmatic Guaranteed columns with full discount cascade
+            # Programmatic Guaranteed columns with SSP
             headers = ['region', 'Medium', 'company', 'Targeting', 'SSP', 'campaign start', 
-                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 
-                      'Brutto Media', 'Rabatt %', 'N/-/-', 'AE %', 'N/N/-', 'Stores']
+                      'campaign end', 'Selected Stores', 'Spot in Sec']
         else:
-            # Standard IO columns with full discount cascade
+            # Standard IO columns
             headers = ['region', 'Medium', 'company', 'Targeting', 'campaign start', 
-                      'campaign end', 'Spot in Sec', 'Playouts', 'Impressions', 'CPM', 
-                      'Brutto Media', 'Rabatt %', 'N/-/-', 'AE %', 'N/N/-', 'Stores']
+                      'campaign end', 'Selected Stores', 'Spot in Sec']
+        
+        # Add SOV or Frequency columns based on campaign type
+        if has_sov_items:
+            headers.extend(['Share of Voice', 'playouts campaign'])
+        elif has_frequency_items:
+            headers.extend(['Playouts per hour', 'playouts campaign'])
+        
+        # Common columns for all types
+        headers.extend(['Impressions', 'CPM', 'Gross Media', 
+                       'Cash discount in %', 'N/-/-', 'AE %', 'N/N/-', 'Kommentare'])
         
         for col, header in enumerate(headers):
             ws.write(row, col, header, header_format)
@@ -2461,11 +2494,13 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
             gross_price = li.get("gross_price", 0)
             discount_percent = li.get("discount_percent", 0)
             ae_percent = li.get("ae_percent", 0)
+            calculation_mode = li.get("calculation_mode", "auto")
             
             # Calculate cascade: Brutto → Rabatt → N/-/- → AE → N/N/-
             net_price = gross_price * (1 - discount_percent / 100)  # N/-/-
             net_net_price = net_price * (1 - ae_percent / 100)       # N/N/-
             
+            # Common first columns
             ws.write(row, col, "National", cell_format); col += 1
             ws.write(row, col, "Instore TV", cell_format); col += 1
             ws.write(row, col, "Mediamarkt Saturn", cell_format); col += 1
@@ -2476,34 +2511,52 @@ async def export_campaign(campaign_id: str, user: dict = Depends(get_current_use
             
             ws.write(row, col, li["start_date"], date_format); col += 1
             ws.write(row, col, li["end_date"], date_format); col += 1
+            ws.write(row, col, stores_count, number_format); col += 1  # Selected Stores
             ws.write(row, col, li.get("spot_length", 10), number_format); col += 1
-            ws.write(row, col, li.get("playouts", 0), number_format); col += 1
+            
+            # SOV or Frequency columns
+            if has_sov_items:
+                sov = li.get("share_of_voice", li.get("target_sov", 100))
+                ws.write(row, col, sov / 100 if sov > 1 else sov, percent_format); col += 1  # Share of Voice
+                ws.write(row, col, li.get("playouts", 0), number_format); col += 1  # playouts campaign
+            elif has_frequency_items:
+                frequency = li.get("manual_frequency", 48)  # Default 48 playouts/hour
+                ws.write(row, col, frequency, number_format); col += 1  # Playouts per hour
+                ws.write(row, col, li.get("playouts", 0), number_format); col += 1  # playouts campaign
+            
+            # Common final columns
             ws.write(row, col, li.get("impressions", 0), number_format); col += 1
             ws.write(row, col, li.get("cpm", 0), currency_format); col += 1
-            ws.write(row, col, gross_price, currency_format); col += 1  # Brutto Media
-            ws.write(row, col, discount_percent / 100, percent_format); col += 1  # Rabatt %
+            ws.write(row, col, gross_price, currency_format); col += 1  # Gross Media
+            ws.write(row, col, discount_percent / 100, percent_format); col += 1  # Cash discount %
             ws.write(row, col, net_price, currency_format); col += 1  # N/-/-
             ws.write(row, col, ae_percent / 100, percent_format); col += 1  # AE %
             ws.write(row, col, net_net_price, currency_format); col += 1  # N/N/-
-            ws.write(row, col, stores_count, number_format)
+            ws.write(row, col, li.get("name", ""), cell_format)  # Kommentare (use line item name)
             
             row += 1
         
         # Calculate totals
         total_brutto = sum(li.get("gross_price", 0) for li in line_items)
-        total_net = sum(li.get("net_price", li.get("gross_price", 0)) for li in line_items)
-        total_net_net = sum(li.get("net_net_price", li.get("gross_price", 0)) for li in line_items)
+        total_net = sum(li.get("gross_price", 0) * (1 - li.get("discount_percent", 0) / 100) for li in line_items)
+        total_net_net = sum(li.get("gross_price", 0) * (1 - li.get("discount_percent", 0) / 100) * (1 - li.get("ae_percent", 0) / 100) for li in line_items)
         
-        # Totals row
+        # Totals row - adjust column position based on extra columns
         row += 1
         ws.write(row, 0, 'TOTAL', total_format)
-        total_col = 8 if is_programmatic else 7
-        ws.write(row, total_col, total_playouts, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
-        ws.write(row, total_col + 1, total_impressions, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
-        ws.write(row, total_col + 2, avg_cpm, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
-        ws.write(row, total_col + 3, total_brutto, total_format)  # Total Brutto
-        ws.write(row, total_col + 5, total_net, total_format)      # Total N/-/-
-        ws.write(row, total_col + 7, total_net_net, total_format)  # Total N/N/-
+        
+        # Calculate total column start based on which extra columns are present
+        base_col = 8 if is_programmatic else 7  # After spot_length
+        if has_sov_items or has_frequency_items:
+            base_col += 2  # Skip SOV/Frequency + playouts campaign columns
+        
+        # Find Impressions column
+        impressions_col = base_col
+        ws.write(row, impressions_col, total_impressions, workbook.add_format({'bold': True, 'border': 2, 'num_format': '#,##0'}))
+        ws.write(row, impressions_col + 1, avg_cpm, workbook.add_format({'bold': True, 'border': 2, 'num_format': '€#,##0.00'}))
+        ws.write(row, impressions_col + 2, total_brutto, total_format)  # Total Gross Media
+        ws.write(row, impressions_col + 4, total_net, total_format)      # Total N/-/-
+        ws.write(row, impressions_col + 6, total_net_net, total_format)  # Total N/N/-
         
         # Notes section
         row += 3
@@ -3267,6 +3320,89 @@ async def assign_stores_to_network_csv(
     except Exception as e:
         logger.error(f"Network CSV assignment error: {str(e)}")
         raise HTTPException(status_code=400, detail=f"CSV Fehler: {str(e)}")
+
+# ============== SCREEN PACKAGES (Store Bundles) ==============
+
+@api_router.get("/screen-packages")
+async def get_screen_packages(user: dict = Depends(get_current_user)):
+    """Get all screen packages"""
+    packages = await db.screen_packages.find({}, {"_id": 0}).to_list(1000)
+    # Add store count to each package
+    for pkg in packages:
+        pkg["store_count"] = len(pkg.get("store_ids", []))
+    return packages
+
+@api_router.get("/screen-packages/{package_id}")
+async def get_screen_package(package_id: str, user: dict = Depends(get_current_user)):
+    """Get a single screen package with store details"""
+    package = await db.screen_packages.find_one({"id": package_id}, {"_id": 0})
+    if not package:
+        raise HTTPException(status_code=404, detail="Package not found")
+    
+    # Get store details
+    store_ids = package.get("store_ids", [])
+    stores = await db.stores.find({"id": {"$in": store_ids}}, {"_id": 0}).to_list(10000)
+    package["stores"] = stores
+    package["store_count"] = len(stores)
+    return package
+
+@api_router.post("/screen-packages")
+async def create_screen_package(package: ScreenPackageCreate, user: dict = Depends(get_current_user)):
+    """Create a new screen package"""
+    now = datetime.now(timezone.utc).isoformat()
+    package_id = str(uuid.uuid4())
+    
+    package_data = {
+        "id": package_id,
+        "name": package.name,
+        "description": package.description,
+        "store_ids": package.store_ids,
+        "created_at": now,
+        "updated_at": now,
+        "created_by": user.get("sub")
+    }
+    
+    await db.screen_packages.insert_one(package_data)
+    
+    return {
+        "id": package_id,
+        "name": package.name,
+        "description": package.description,
+        "store_ids": package.store_ids,
+        "store_count": len(package.store_ids),
+        "created_at": now,
+        "updated_at": now
+    }
+
+@api_router.put("/screen-packages/{package_id}")
+async def update_screen_package(package_id: str, package: ScreenPackageUpdate, user: dict = Depends(get_current_user)):
+    """Update a screen package"""
+    existing = await db.screen_packages.find_one({"id": package_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Package not found")
+    
+    update_data = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    
+    if package.name is not None:
+        update_data["name"] = package.name
+    if package.description is not None:
+        update_data["description"] = package.description
+    if package.store_ids is not None:
+        update_data["store_ids"] = package.store_ids
+    
+    await db.screen_packages.update_one({"id": package_id}, {"$set": update_data})
+    
+    updated = await db.screen_packages.find_one({"id": package_id}, {"_id": 0})
+    updated["store_count"] = len(updated.get("store_ids", []))
+    return updated
+
+@api_router.delete("/screen-packages/{package_id}")
+async def delete_screen_package(package_id: str, user: dict = Depends(get_current_user)):
+    """Delete a screen package"""
+    result = await db.screen_packages.delete_one({"id": package_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Package not found")
+    return {"status": "deleted", "id": package_id}
 
 # Include router
 app.include_router(api_router)
