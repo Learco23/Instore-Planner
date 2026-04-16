@@ -284,6 +284,6 @@
     "activeFilter": "POI filter active",
     "clearFilter": "Clear filter",
     "poiFilterForLineItem": "POI filter for store selection",
-    "csvHint": "Columns like "Firmierung", "latitude", "longitude" are also automatically detected."
+    "csvHint": "Columns like Firmierung, latitude, longitude are also automatically detected."
   }
 }

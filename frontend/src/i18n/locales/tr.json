@@ -271,6 +271,6 @@
     "activeFilter": "POI filtresi aktif",
     "clearFilter": "Filtreyi temizle",
     "poiFilterForLineItem": "Mağaza seçimi için POI filtresi",
-    "csvHint": ""Firmierung", "latitude", "longitude" gibi sütunlar da otomatik olarak algılanır."
+    "csvHint": "Firmierung, latitude, longitude gibi sütunlar da otomatik olarak algılanır."
   }
 }

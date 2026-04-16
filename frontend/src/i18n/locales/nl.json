@@ -271,6 +271,6 @@
     "activeFilter": "POI-filter actief",
     "clearFilter": "Filter wissen",
     "poiFilterForLineItem": "POI-filter voor winkelselectie",
-    "csvHint": "Kolommen zoals "Firmierung", "latitude", "longitude" worden ook automatisch gedetecteerd."
+    "csvHint": "Kolommen zoals Firmierung, latitude, longitude worden ook automatisch gedetecteerd."
   }
 }
