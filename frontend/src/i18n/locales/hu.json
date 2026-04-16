@@ -270,6 +270,7 @@
     "csvExample": "CSV Példa",
     "activeFilter": "POI szűrő aktív",
     "clearFilter": "Szűrő törlése",
-    "poiFilterForLineItem": "POI szűrő az üzlet kiválasztásához"
+    "poiFilterForLineItem": "POI szűrő az üzlet kiválasztásához",
+    "csvHint": "A "Firmierung", "latitude", "longitude" oszlopok is automatikusan felismerésre kerülnek."
   }
 }

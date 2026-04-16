@@ -270,6 +270,7 @@
     "csvExample": "Przykład CSV",
     "activeFilter": "Filtr POI aktywny",
     "clearFilter": "Wyczyść filtr",
-    "poiFilterForLineItem": "Filtr POI do wyboru sklepów"
+    "poiFilterForLineItem": "Filtr POI do wyboru sklepów",
+    "csvHint": "Kolumny takie jak "Firmierung", "latitude", "longitude" są również automatycznie wykrywane."
   }
 }

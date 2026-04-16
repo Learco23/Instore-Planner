@@ -303,6 +303,7 @@
     "csvExample": "CSV Beispiel",
     "activeFilter": "POI-Filter aktiv",
     "clearFilter": "Filter aufheben",
-    "poiFilterForLineItem": "POI-Filter für Store-Auswahl"
+    "poiFilterForLineItem": "POI-Filter für Store-Auswahl",
+    "csvHint": "Auch Spalten wie "Firmierung", "latitude", "longitude" werden automatisch erkannt."
   }
 }

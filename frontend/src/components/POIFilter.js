@@ -41,19 +41,49 @@ const POIFilter = ({
         const text = event.target.result;
         const lines = text.split('\n').filter(line => line.trim());
         
-        // Skip header if present
-        const startIndex = lines[0].toLowerCase().includes('name') || 
-                          lines[0].toLowerCase().includes('lat') ? 1 : 0;
+        if (lines.length === 0) {
+          toast.error(t('poi.noValidPois', 'Keine gültigen POIs gefunden'));
+          return;
+        }
+
+        // Detect column structure from header
+        const headerLine = lines[0].toLowerCase();
+        const headerParts = lines[0].split(/[,;\t]/).map(p => p.trim().toLowerCase());
+        
+        // Find column indices for lat/lng
+        let latIndex = -1;
+        let lngIndex = -1;
+        let nameIndex = 0; // Default to first column
+        
+        headerParts.forEach((col, idx) => {
+          if (col === 'lat' || col === 'latitude' || col === 'breitengrad') latIndex = idx;
+          if (col === 'lng' || col === 'longitude' || col === 'längengrad' || col === 'long') lngIndex = idx;
+          if (col === 'name' || col === 'firmierung' || col === 'bezeichnung' || col === 'ort') nameIndex = idx;
+        });
+        
+        // Check if header row exists
+        const hasHeader = headerLine.includes('lat') || headerLine.includes('lng') || 
+                         headerLine.includes('name') || headerLine.includes('firmierung') ||
+                         headerLine.includes('longitude') || headerLine.includes('latitude');
+        const startIndex = hasHeader ? 1 : 0;
+        
+        // If no lat/lng columns found in header, assume simple format: Name, Lat, Lng
+        if (latIndex === -1 || lngIndex === -1) {
+          latIndex = 1;
+          lngIndex = 2;
+          nameIndex = 0;
+        }
         
         const parsedPois = [];
         for (let i = startIndex; i < lines.length; i++) {
           const parts = lines[i].split(/[,;\t]/).map(p => p.trim());
-          if (parts.length >= 3) {
-            const name = parts[0];
-            const lat = parseFloat(parts[1]);
-            const lng = parseFloat(parts[2]);
+          
+          if (parts.length > Math.max(latIndex, lngIndex, nameIndex)) {
+            const name = parts[nameIndex] || `POI ${i}`;
+            const lat = parseFloat(parts[latIndex]);
+            const lng = parseFloat(parts[lngIndex]);
             
-            if (!isNaN(lat) && !isNaN(lng)) {
+            if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
               parsedPois.push({ name, lat, lng });
             }
           }
@@ -247,11 +277,13 @@ const POIFilter = ({
         {/* Help Text */}
         <div className="text-[10px] text-[#5E6470] bg-[#F9FAFB] p-2 rounded">
           <p className="font-medium mb-1">{t('poi.csvExample', 'CSV Beispiel')}:</p>
-          <code className="block bg-white p-1 rounded text-[9px]">
+          <code className="block bg-white p-1 rounded text-[9px] mb-2">
             Name,Lat,Lng<br/>
-            Konkurrent A,52.5200,13.4050<br/>
-            Event Location,48.1351,11.5820
+            Konkurrent A,52.5200,13.4050
           </code>
+          <p className="text-[9px] text-[#5E6470]">
+            {t('poi.csvHint', 'Auch Spalten wie "Firmierung", "latitude", "longitude" werden automatisch erkannt.')}
+          </p>
         </div>
       </CardContent>
     </Card>
