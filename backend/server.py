@@ -729,7 +729,7 @@ class POIFilterRequest(BaseModel):
 
 @api_router.post("/stores/filter-by-poi")
 async def filter_stores_by_poi(request: POIFilterRequest, user: dict = Depends(get_current_user)):
-    """Filter stores within radius of given POIs"""
+    """Filter stores within radius of given POIs with detailed mapping"""
     # Get all stores (optionally filtered by country)
     query = {}
     if request.country_id:
@@ -738,7 +738,14 @@ async def filter_stores_by_poi(request: POIFilterRequest, user: dict = Depends(g
     all_stores = await db.stores.find(query, {"_id": 0}).to_list(10000)
     
     matching_stores = []
+    matching_store_ids = set()
     store_poi_distances = {}  # Store ID -> closest POI info
+    
+    # POI to stores mapping (for grouping UI)
+    poi_stores_map = {poi.name: [] for poi in request.pois}
+    
+    # Track all POIs a store is within radius of (for duplicate detection)
+    store_all_pois = {}  # Store ID -> list of {poi_name, distance_km}
     
     for store in all_stores:
         store_lat = store.get("lat")
@@ -747,46 +754,60 @@ async def filter_stores_by_poi(request: POIFilterRequest, user: dict = Depends(g
         if store_lat is None or store_lng is None:
             continue
         
-        # Check distance to each POI
+        store_id = store.get("id")
+        store_pois = []
         closest_poi = None
         closest_distance = float('inf')
         
+        # Check distance to each POI
         for poi in request.pois:
             distance = haversine_distance(store_lat, store_lng, poi.lat, poi.lng)
-            if distance <= request.radius_km and distance < closest_distance:
-                closest_distance = distance
-                closest_poi = poi
+            if distance <= request.radius_km:
+                store_pois.append({
+                    "poi_name": poi.name,
+                    "distance_km": round(distance, 2)
+                })
+                
+                # Add to POI's store list
+                poi_stores_map[poi.name].append({
+                    "store_id": store_id,
+                    "store_name": store.get("name"),
+                    "city": store.get("city"),
+                    "distance_km": round(distance, 2)
+                })
+                
+                if distance < closest_distance:
+                    closest_distance = distance
+                    closest_poi = poi
         
         if closest_poi:
-            store_id = store.get("id")
-            matching_stores.append(store)
+            if store_id not in matching_store_ids:
+                matching_stores.append(store)
+                matching_store_ids.add(store_id)
+            
             store_poi_distances[store_id] = {
                 "poi_name": closest_poi.name,
-                "distance_km": round(closest_distance, 2)
+                "distance_km": round(closest_distance, 2),
+                "is_duplicate": len(store_pois) > 1  # Store is near multiple POIs
             }
+            store_all_pois[store_id] = sorted(store_pois, key=lambda x: x["distance_km"])
+    
+    # Sort stores within each POI by distance
+    for poi_name in poi_stores_map:
+        poi_stores_map[poi_name] = sorted(poi_stores_map[poi_name], key=lambda x: x["distance_km"])
+    
+    # Count duplicates
+    duplicate_count = sum(1 for info in store_poi_distances.values() if info.get("is_duplicate"))
     
     return {
         "stores": matching_stores,
         "store_count": len(matching_stores),
         "poi_count": len(request.pois),
         "radius_km": request.radius_km,
-        "store_poi_info": store_poi_distances
-    }
-    # Get unique networks, default to "TV Department" if not set
-    networks = sorted(list(set(s.get("network", "TV Department") for s in stores)))
-    
-    return {
-        "cities": cities,
-        "states": states,
-        "zips": zips,
-        "brands": brands,
-        "networks": networks,
-        "contact_classes": [
-            {"value": 1, "label": CONTACT_CLASSES[1]["label"]},
-            {"value": 2, "label": CONTACT_CLASSES[2]["label"]},
-            {"value": 3, "label": CONTACT_CLASSES[3]["label"]},
-            {"value": 4, "label": CONTACT_CLASSES[4]["label"]}
-        ]
+        "store_poi_info": store_poi_distances,
+        "poi_stores_map": poi_stores_map,  # POI name -> sorted list of stores
+        "store_all_pois": store_all_pois,  # Store ID -> all POIs it's near
+        "duplicate_count": duplicate_count
     }
 
 @api_router.delete("/stores/{store_id}")

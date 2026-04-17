@@ -271,6 +271,14 @@
     "activeFilter": "POI szűrő aktív",
     "clearFilter": "Szűrő törlése",
     "poiFilterForLineItem": "POI szűrő az üzlet kiválasztásához",
-    "csvHint": "A Firmierung, latitude, longitude oszlopok is automatikusan felismerésre kerülnek."
+    "csvHint": "A Firmierung, latitude, longitude oszlopok is automatikusan felismerésre kerülnek.",
+    "duplicates": "duplikátumok",
+    "removeDuplicates": "Duplikátumok eltávolítása",
+    "duplicatesRemoved": "{{count}} duplikátum eltávolítva",
+    "topNSelected": "Top {{n}} POI-nként kiválasztva ({{count}} üzlet)",
+    "applySelection": "{{count}} üzlet alkalmazása",
+    "selectionApplied": "{{count}} üzlet alkalmazva",
+    "newSearch": "Új keresés",
+    "morePois": "további POI-k"
   }
 }

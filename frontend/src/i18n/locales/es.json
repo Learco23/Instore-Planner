@@ -271,6 +271,14 @@
     "activeFilter": "Filtro POI activo",
     "clearFilter": "Borrar filtro",
     "poiFilterForLineItem": "Filtro POI para selección de tiendas",
-    "csvHint": "Las columnas como Firmierung, latitude, longitude también se detectan automáticamente."
+    "csvHint": "Las columnas como Firmierung, latitude, longitude también se detectan automáticamente.",
+    "duplicates": "duplicados",
+    "removeDuplicates": "Eliminar duplicados",
+    "duplicatesRemoved": "{{count}} duplicados eliminados",
+    "topNSelected": "Top {{n}} por POI seleccionados ({{count}} tiendas)",
+    "applySelection": "Aplicar {{count}} tiendas",
+    "selectionApplied": "{{count}} tiendas aplicadas",
+    "newSearch": "Nueva búsqueda",
+    "morePois": "más POIs"
   }
 }

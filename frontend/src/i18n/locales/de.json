@@ -304,6 +304,14 @@
     "activeFilter": "POI-Filter aktiv",
     "clearFilter": "Filter aufheben",
     "poiFilterForLineItem": "POI-Filter für Store-Auswahl",
-    "csvHint": "Auch Spalten wie Firmierung, latitude, longitude werden automatisch erkannt."
+    "csvHint": "Auch Spalten wie Firmierung, latitude, longitude werden automatisch erkannt.",
+    "duplicates": "Doppelungen",
+    "removeDuplicates": "Doppelungen entfernen",
+    "duplicatesRemoved": "{{count}} Doppelungen entfernt",
+    "topNSelected": "Top {{n}} pro POI ausgewählt ({{count}} Stores)",
+    "applySelection": "{{count}} Stores übernehmen",
+    "selectionApplied": "{{count}} Stores übernommen",
+    "newSearch": "Neue Suche",
+    "morePois": "weitere POIs"
   }
 }

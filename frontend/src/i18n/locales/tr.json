@@ -271,6 +271,14 @@
     "activeFilter": "POI filtresi aktif",
     "clearFilter": "Filtreyi temizle",
     "poiFilterForLineItem": "Mağaza seçimi için POI filtresi",
-    "csvHint": "Firmierung, latitude, longitude gibi sütunlar da otomatik olarak algılanır."
+    "csvHint": "Firmierung, latitude, longitude gibi sütunlar da otomatik olarak algılanır.",
+    "duplicates": "tekrarlar",
+    "removeDuplicates": "Tekrarları kaldır",
+    "duplicatesRemoved": "{{count}} tekrar kaldırıldı",
+    "topNSelected": "POI başına Top {{n}} seçildi ({{count}} mağaza)",
+    "applySelection": "{{count}} mağaza uygula",
+    "selectionApplied": "{{count}} mağaza uygulandı",
+    "newSearch": "Yeni arama",
+    "morePois": "daha fazla POI"
   }
 }

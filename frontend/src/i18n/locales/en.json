@@ -284,6 +284,14 @@
     "activeFilter": "POI filter active",
     "clearFilter": "Clear filter",
     "poiFilterForLineItem": "POI filter for store selection",
-    "csvHint": "Columns like Firmierung, latitude, longitude are also automatically detected."
+    "csvHint": "Columns like Firmierung, latitude, longitude are also automatically detected.",
+    "duplicates": "duplicates",
+    "removeDuplicates": "Remove duplicates",
+    "duplicatesRemoved": "{{count}} duplicates removed",
+    "topNSelected": "Top {{n}} per POI selected ({{count}} stores)",
+    "applySelection": "Apply {{count}} stores",
+    "selectionApplied": "{{count}} stores applied",
+    "newSearch": "New search",
+    "morePois": "more POIs"
   }
 }
