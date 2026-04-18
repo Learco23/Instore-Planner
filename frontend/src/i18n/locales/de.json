@@ -312,6 +312,10 @@
     "applySelection": "{{count}} Stores übernehmen",
     "selectionApplied": "{{count}} Stores übernommen",
     "newSearch": "Neue Suche",
-    "morePois": "weitere POIs"
+    "morePois": "weitere POIs",
+    "exportExcel": "Excel Export",
+    "excelDownloaded": "Excel-Export heruntergeladen",
+    "downloadTemplate": "Vorlage",
+    "sampleDownloaded": "Beispiel-CSV heruntergeladen"
   }
 }

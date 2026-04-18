@@ -8,6 +8,7 @@ import { Checkbox } from './ui/checkbox';
 import { useTranslation } from 'react-i18next';
 import { filterStoresByPOI } from '../services/api';
 import { toast } from 'sonner';
+import * as XLSX from 'xlsx';
 import { 
   MapPin, 
   Upload, 
@@ -19,7 +20,9 @@ import {
   ChevronRight,
   AlertTriangle,
   Filter,
-  Trash2
+  Trash2,
+  Download,
+  FileDown
 } from 'lucide-react';
 
 const POIFilter = ({ 
@@ -219,6 +222,116 @@ const POIFilter = ({
     toast.success(t('poi.duplicatesRemoved', '{{count}} Doppelungen entfernt', { count: removed }));
   };
 
+  // Download sample CSV template
+  const downloadSampleCsv = () => {
+    const sampleData = `Name;Latitude;Longitude
+Beispiel Händler 1;52.5200;13.4050
+Beispiel Händler 2;48.1351;11.5820
+Beispiel Händler 3;50.9375;6.9603
+Mein Standort Berlin;52.4800;13.3900
+Mein Standort München;48.1500;11.6000`;
+    
+    const blob = new Blob([sampleData], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'poi_vorlage.csv';
+    link.click();
+    toast.success(t('poi.sampleDownloaded', 'Beispiel-CSV heruntergeladen'));
+  };
+
+  // Export POI → Store mapping to Excel
+  const exportToExcel = () => {
+    if (!result?.poi_stores_map) return;
+
+    // Create workbook
+    const wb = XLSX.utils.book_new();
+    
+    // Sheet 1: Übersicht (Summary)
+    const summaryData = [
+      ['POI-Store Zuordnung - Export'],
+      [''],
+      ['Zusammenfassung'],
+      ['Radius (km)', result.radius_km],
+      ['Anzahl POIs', result.poi_count],
+      ['Anzahl Stores gesamt', result.store_count],
+      ['Ausgewählte Stores', selectedStoreIds.size],
+      ['Doppelungen', result.duplicate_count],
+      ['Export-Datum', new Date().toLocaleString('de-DE')],
+    ];
+    const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(wb, summaryWs, 'Übersicht');
+
+    // Sheet 2: POI → Stores Detail
+    const detailData = [
+      ['POI Name', 'POI Latitude', 'POI Longitude', 'Store Name', 'Store Stadt', 'Entfernung (km)', 'Ausgewählt', 'Doppelt']
+    ];
+    
+    pois.forEach(poi => {
+      const stores = result.poi_stores_map[poi.name] || [];
+      if (stores.length === 0) {
+        detailData.push([poi.name, poi.lat, poi.lng, 'Keine Stores im Umkreis', '', '', '', '']);
+      } else {
+        stores.forEach((store, idx) => {
+          detailData.push([
+            idx === 0 ? poi.name : '',
+            idx === 0 ? poi.lat : '',
+            idx === 0 ? poi.lng : '',
+            store.store_name,
+            store.city || '',
+            store.distance_km,
+            selectedStoreIds.has(store.store_id) ? 'Ja' : 'Nein',
+            isDuplicate(store.store_id) ? 'Ja' : 'Nein'
+          ]);
+        });
+      }
+    });
+    
+    const detailWs = XLSX.utils.aoa_to_sheet(detailData);
+    // Set column widths
+    detailWs['!cols'] = [
+      { wch: 35 }, // POI Name
+      { wch: 12 }, // Lat
+      { wch: 12 }, // Lng
+      { wch: 40 }, // Store Name
+      { wch: 20 }, // Stadt
+      { wch: 15 }, // Entfernung
+      { wch: 12 }, // Ausgewählt
+      { wch: 10 }, // Doppelt
+    ];
+    XLSX.utils.book_append_sheet(wb, detailWs, 'POI-Store Zuordnung');
+
+    // Sheet 3: Nur ausgewählte Stores (flat list)
+    const selectedData = [
+      ['Store Name', 'Stadt', 'Nächster POI', 'Entfernung (km)']
+    ];
+    
+    result.stores
+      .filter(s => selectedStoreIds.has(s.id))
+      .forEach(store => {
+        const info = result.store_poi_info[store.id];
+        selectedData.push([
+          store.name,
+          store.city || '',
+          info?.poi_name || '',
+          info?.distance_km || ''
+        ]);
+      });
+    
+    const selectedWs = XLSX.utils.aoa_to_sheet(selectedData);
+    selectedWs['!cols'] = [
+      { wch: 45 },
+      { wch: 20 },
+      { wch: 35 },
+      { wch: 15 },
+    ];
+    XLSX.utils.book_append_sheet(wb, selectedWs, 'Ausgewählte Stores');
+
+    // Download
+    const fileName = `POI_Store_Zuordnung_${new Date().toISOString().split('T')[0]}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    toast.success(t('poi.excelDownloaded', 'Excel-Export heruntergeladen'));
+  };
+
   // Apply selection and close
   const applySelection = () => {
     if (!result) return;
@@ -414,6 +527,16 @@ const POIFilter = ({
                   {t('poi.removeDuplicates', 'Doppelungen entfernen')}
                 </Button>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportToExcel}
+                className="text-xs h-7 rounded-sm border-green-600 text-green-700 hover:bg-green-50 ml-auto"
+                data-testid="poi-excel-export-btn"
+              >
+                <Download className="w-3 h-3 mr-1" />
+                {t('poi.exportExcel', 'Excel Export')}
+              </Button>
             </div>
 
             {/* Selection Counter */}
@@ -503,10 +626,21 @@ const POIFilter = ({
         {/* Help Text */}
         {!result && (
           <div className="text-[10px] text-[#5E6470] bg-[#F9FAFB] p-2 rounded">
-            <p className="font-medium mb-1">{t('poi.csvExample', 'CSV Beispiel')}:</p>
+            <div className="flex items-center justify-between mb-2">
+              <p className="font-medium">{t('poi.csvExample', 'CSV Beispiel')}:</p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={downloadSampleCsv}
+                className="h-5 text-[10px] text-[#DF0000] hover:bg-[#DF0000]/10 px-2"
+              >
+                <FileDown className="w-3 h-3 mr-1" />
+                {t('poi.downloadTemplate', 'Vorlage')}
+              </Button>
+            </div>
             <code className="block bg-white p-1 rounded text-[9px] mb-2">
-              Name,Lat,Lng<br/>
-              Konkurrent A,52.5200,13.4050
+              Name;Latitude;Longitude<br/>
+              Händler A;52.5200;13.4050
             </code>
             <p className="text-[9px] text-[#5E6470]">
               {t('poi.csvHint', 'Auch Spalten wie Firmierung, latitude, longitude werden automatisch erkannt.')}

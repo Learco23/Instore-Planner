@@ -292,6 +292,10 @@
     "applySelection": "Apply {{count}} stores",
     "selectionApplied": "{{count}} stores applied",
     "newSearch": "New search",
-    "morePois": "more POIs"
+    "morePois": "more POIs",
+    "exportExcel": "Excel Export",
+    "excelDownloaded": "Excel export downloaded",
+    "downloadTemplate": "Template",
+    "sampleDownloaded": "Sample CSV downloaded"
   }
 }
