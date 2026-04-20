@@ -355,23 +355,24 @@ const CampaignBuilderPage = () => {
       }
     }
     
-    // Apply selectable surcharges with multipliers
+    // Apply selectable surcharges - only 'flat' type gets multiplier
     let selectableSurchargeTotal = 0;
+    let flatSurchargeTotal = 0;  // Flat fees (like Produktions-Pauschale) - added to total price, not CPM
+    
     if (lineItemForm.selected_surcharges && lineItemForm.selected_surcharges.length > 0) {
       lineItemForm.selected_surcharges.forEach(surchargeId => {
         const surcharge = availableSurcharges.find(s => s.id === surchargeId);
         if (surcharge) {
-          // Get multiplier (default 1) - only for fixed surcharges
-          const multiplier = surcharge.type === 'fixed' 
-            ? (lineItemForm.surcharge_multipliers?.[surchargeId] || 1)
-            : 1;
-          
-          if (surcharge.type === 'percentage') {
-            // Percentage surcharges apply to base CPM
+          if (surcharge.type === 'flat') {
+            // Flat surcharges (total price) - WITH multiplier
+            const multiplier = lineItemForm.surcharge_multipliers?.[surchargeId] || 1;
+            flatSurchargeTotal += (surcharge.value || 0) * multiplier;
+          } else if (surcharge.type === 'percentage') {
+            // Percentage surcharges apply to base CPM - NO multiplier
             selectableSurchargeTotal += (baseCpm * surcharge.value / 100);
           } else {
-            // Fixed surcharges with multiplier
-            selectableSurchargeTotal += (surcharge.value || 0) * multiplier;
+            // fixed_cpm and fixed - CPM based surcharges - NO multiplier
+            selectableSurchargeTotal += surcharge.value || 0;
           }
         }
       });
@@ -392,6 +393,7 @@ const CampaignBuilderPage = () => {
       timeSurcharge,
       storeSurcharge,
       selectableSurcharges: selectableSurchargeTotal,
+      flatSurcharges: flatSurchargeTotal,  // Flat fees added to total price
       total: dynamicCpm
     };
   };
@@ -1401,8 +1403,8 @@ const CampaignBuilderPage = () => {
                   {availableSurcharges.map((surcharge) => {
                     const isSelected = lineItemForm.selected_surcharges.includes(surcharge.id);
                     const multiplier = lineItemForm.surcharge_multipliers?.[surcharge.id] || 1;
-                    const isFixed = surcharge.type === 'fixed';
-                    const displayValue = isFixed 
+                    const isFlat = surcharge.type === 'flat';  // Only flat surcharges get multiplier
+                    const displayValue = isFlat 
                       ? surcharge.value * multiplier 
                       : surcharge.value;
                     
@@ -1438,8 +1440,8 @@ const CampaignBuilderPage = () => {
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            {/* Multiplier input for fixed surcharges */}
-                            {isFixed && isSelected && (
+                            {/* Multiplier input ONLY for flat surcharges (total price, not CPM) */}
+                            {isFlat && isSelected && (
                               <div className="flex items-center gap-1 mr-2">
                                 <button
                                   type="button"
@@ -1482,7 +1484,7 @@ const CampaignBuilderPage = () => {
                               {surcharge.type === 'percentage' 
                                 ? `+${surcharge.value}%` 
                                 : `+€${displayValue.toFixed(2)}`}
-                              {isFixed && multiplier > 1 && (
+                              {isFlat && multiplier > 1 && (
                                 <span className="text-[10px] text-[#5E6470] block">
                                   (€{surcharge.value.toFixed(2)} × {multiplier})
                                 </span>
