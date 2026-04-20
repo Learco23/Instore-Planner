@@ -161,8 +161,9 @@ const CampaignBuilderPage = () => {
     manual_frequency: null,
     target_budget: null,
     target_sov: 100, // Target Share of Voice for auto mode (default 100%)
-    // Selectable surcharges
-    selected_surcharges: []
+    // Selectable surcharges with multipliers: { surchargeId: multiplier }
+    selected_surcharges: [],
+    surcharge_multipliers: {}  // { "surcharge-id": 2 } for 2x multiplier
   });
   
   // All stores from all countries for line item selection
@@ -354,13 +355,24 @@ const CampaignBuilderPage = () => {
       }
     }
     
-    // Apply selectable surcharges
+    // Apply selectable surcharges with multipliers
     let selectableSurchargeTotal = 0;
     if (lineItemForm.selected_surcharges && lineItemForm.selected_surcharges.length > 0) {
       lineItemForm.selected_surcharges.forEach(surchargeId => {
         const surcharge = availableSurcharges.find(s => s.id === surchargeId);
         if (surcharge) {
-          selectableSurchargeTotal += surcharge.value || 0;
+          // Get multiplier (default 1) - only for fixed surcharges
+          const multiplier = surcharge.type === 'fixed' 
+            ? (lineItemForm.surcharge_multipliers?.[surchargeId] || 1)
+            : 1;
+          
+          if (surcharge.type === 'percentage') {
+            // Percentage surcharges apply to base CPM
+            selectableSurchargeTotal += (baseCpm * surcharge.value / 100);
+          } else {
+            // Fixed surcharges with multiplier
+            selectableSurchargeTotal += (surcharge.value || 0) * multiplier;
+          }
         }
       });
     }
@@ -618,7 +630,8 @@ const CampaignBuilderPage = () => {
       manual_frequency: lineItem.manual_frequency || null,
       target_budget: lineItem.target_budget || null,
       target_sov: lineItem.target_sov || 100,
-      selected_surcharges: lineItem.selected_surcharges || []
+      selected_surcharges: lineItem.selected_surcharges || [],
+      surcharge_multipliers: lineItem.surcharge_multipliers || {}
     });
     setShowLineItem(true);
   };
@@ -659,7 +672,8 @@ const CampaignBuilderPage = () => {
       manual_frequency: null,
       target_budget: null,
       target_sov: 100,
-      selected_surcharges: []
+      selected_surcharges: [],
+      surcharge_multipliers: {}
     });
   };
 
@@ -1386,24 +1400,32 @@ const CampaignBuilderPage = () => {
                 <div className="space-y-2">
                   {availableSurcharges.map((surcharge) => {
                     const isSelected = lineItemForm.selected_surcharges.includes(surcharge.id);
+                    const multiplier = lineItemForm.surcharge_multipliers?.[surcharge.id] || 1;
+                    const isFixed = surcharge.type === 'fixed';
+                    const displayValue = isFixed 
+                      ? surcharge.value * multiplier 
+                      : surcharge.value;
+                    
                     return (
                       <div 
                         key={surcharge.id}
-                        className={`p-3 border rounded-sm cursor-pointer transition-all ${
+                        className={`p-3 border rounded-sm transition-all ${
                           isSelected 
                             ? 'border-[#DF0000] bg-[#FEF2F2]' 
                             : 'border-[#E5E7EB] hover:border-[#DF0000]/50'
                         }`}
-                        onClick={() => {
-                          const newSelected = isSelected
-                            ? lineItemForm.selected_surcharges.filter(id => id !== surcharge.id)
-                            : [...lineItemForm.selected_surcharges, surcharge.id];
-                          setLineItemForm({ ...lineItemForm, selected_surcharges: newSelected });
-                        }}
-                        data-testid={`surcharge-option-${surcharge.id}`}
                       >
                         <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-3">
+                          <div 
+                            className="flex items-center gap-3 cursor-pointer flex-1"
+                            onClick={() => {
+                              const newSelected = isSelected
+                                ? lineItemForm.selected_surcharges.filter(id => id !== surcharge.id)
+                                : [...lineItemForm.selected_surcharges, surcharge.id];
+                              setLineItemForm({ ...lineItemForm, selected_surcharges: newSelected });
+                            }}
+                            data-testid={`surcharge-option-${surcharge.id}`}
+                          >
                             <Checkbox 
                               checked={isSelected}
                               className="data-[state=checked]:bg-[#DF0000] data-[state=checked]:border-[#DF0000]"
@@ -1415,11 +1437,58 @@ const CampaignBuilderPage = () => {
                               )}
                             </div>
                           </div>
-                          <span className="text-sm font-semibold text-[#DF0000]">
-                            {surcharge.type === 'percentage' 
-                              ? `+${surcharge.value}%` 
-                              : `+€${surcharge.value.toFixed(2)}`}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            {/* Multiplier input for fixed surcharges */}
+                            {isFixed && isSelected && (
+                              <div className="flex items-center gap-1 mr-2">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const newMultiplier = Math.max(1, multiplier - 1);
+                                    setLineItemForm({
+                                      ...lineItemForm,
+                                      surcharge_multipliers: {
+                                        ...lineItemForm.surcharge_multipliers,
+                                        [surcharge.id]: newMultiplier
+                                      }
+                                    });
+                                  }}
+                                  className="w-6 h-6 flex items-center justify-center border border-[#E5E7EB] rounded text-xs hover:bg-[#F9FAFB]"
+                                >
+                                  -
+                                </button>
+                                <span className="w-8 text-center text-sm font-medium">{multiplier}x</span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const newMultiplier = Math.min(10, multiplier + 1);
+                                    setLineItemForm({
+                                      ...lineItemForm,
+                                      surcharge_multipliers: {
+                                        ...lineItemForm.surcharge_multipliers,
+                                        [surcharge.id]: newMultiplier
+                                      }
+                                    });
+                                  }}
+                                  className="w-6 h-6 flex items-center justify-center border border-[#E5E7EB] rounded text-xs hover:bg-[#F9FAFB]"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            )}
+                            <span className="text-sm font-semibold text-[#DF0000] min-w-[70px] text-right">
+                              {surcharge.type === 'percentage' 
+                                ? `+${surcharge.value}%` 
+                                : `+€${displayValue.toFixed(2)}`}
+                              {isFixed && multiplier > 1 && (
+                                <span className="text-[10px] text-[#5E6470] block">
+                                  (€{surcharge.value.toFixed(2)} × {multiplier})
+                                </span>
+                              )}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     );
