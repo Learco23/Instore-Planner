@@ -153,8 +153,8 @@ class LineItemCreate(BaseModel):
     start_date: str
     end_date: str
     spot_length: int = 10
-    selected_days: List[int] = [1, 2, 3, 4, 5, 6]
-    selected_hours: List[int] = Field(default_factory=lambda: list(range(9, 20)))
+    selected_days: List[int] = [1, 2, 3, 4, 5, 6, 7]
+    selected_hours: List[int] = Field(default_factory=lambda: list(range(8, 22)))
     selected_stores: List[str] = []
     filter_countries: List[str] = []
     filter_cities: List[str] = []
@@ -332,8 +332,8 @@ class PricingPreviewRequest(BaseModel):
     end_date: str
     spot_length: int = 10
     selected_stores: List[str] = []
-    selected_days: List[int] = [1, 2, 3, 4, 5, 6]
-    selected_hours: List[int] = Field(default_factory=lambda: list(range(9, 20)))
+    selected_days: List[int] = [1, 2, 3, 4, 5, 6, 7]
+    selected_hours: List[int] = Field(default_factory=lambda: list(range(8, 22)))
     selected_surcharges: List[str] = []
     filter_countries: List[str] = []
     calculation_mode: str = "automatic"

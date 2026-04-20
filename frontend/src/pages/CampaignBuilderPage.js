@@ -1260,9 +1260,9 @@ const CampaignBuilderPage = () => {
                             }
                           });
                           
-                          // Generate hours array from earliest to latest
+                          // Generate hours array from earliest to latest (inclusive)
                           newHours = [];
-                          for (let h = earliestOpen; h < latestClose; h++) {
+                          for (let h = earliestOpen; h <= latestClose; h++) {
                             newHours.push(h);
                           }
                         }

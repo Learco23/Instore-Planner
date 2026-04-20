@@ -253,17 +253,26 @@ async def calculate_line_item_pricing(
         available_hours = set(range(9, 21))
     
     # AUTO SURCHARGE 1: Time targeting
+    # Full selection = 7 days (Mo-So) AND all available hours (typically 8-21 = 13 hours)
+    # Time surcharge only applies when user actively restricts below full availability
     full_days = 7
-    full_hours = len(available_hours)
-    selected_available_hours = [h for h in selected_hours if h in available_hours]
-    has_time_restriction = len(selected_days) < full_days or len(selected_available_hours) < full_hours
+    full_hours = len(available_hours) if available_hours else 13  # Default 13 hours (8-20)
+    selected_available_hours = [h for h in selected_hours if h in available_hours] if available_hours else selected_hours
+    
+    # Check if this is actually a restriction vs default selection
+    # Default frontend selection: 7 days, hours 8-20 (or country opening hours)
+    is_days_restricted = len(selected_days) < full_days
+    is_hours_restricted = len(selected_available_hours) < full_hours
+    
+    # Only add surcharge if there's an ACTUAL restriction (not just default values)
+    has_time_restriction = is_days_restricted or is_hours_restricted
     
     if has_time_restriction:
         cpm += time_surcharge
         applied_surcharges.append({
             "type": "time", 
             "value": time_surcharge, 
-            "reason": f"Zeit-Einschränkung ({len(selected_days)}/7 Tage, {len(selected_available_hours)}/{full_hours} Stunden)"
+            "reason": f"Zeit-Einschränkung ({len(selected_days)}/{full_days} Tage, {len(selected_available_hours)}/{full_hours} Stunden)"
         })
     
     # AUTO SURCHARGE 2: Store targeting
