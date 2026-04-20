@@ -29,6 +29,9 @@ export const filterStores = (data) => axios.post(`${API}/stores/filter`, data);
 export const getStoreOptions = (params) => axios.get(`${API}/stores/options`, { params });
 export const filterStoresByPOI = (data) => axios.post(`${API}/stores/filter-by-poi`, data);
 
+// Networks (Public - for line item selection)
+export const getPublicNetworks = () => axios.get(`${API}/networks`);
+
 // Customers
 export const getCustomers = () => axios.get(`${API}/customers`);
 export const createCustomer = (data) => axios.post(`${API}/customers`, data);

@@ -838,6 +838,40 @@ async def delete_customer(customer_id: str, user: dict = Depends(get_current_use
         raise HTTPException(status_code=404, detail="Customer not found")
     return {"status": "deleted"}
 
+# ============== NETWORKS (PUBLIC) ==============
+
+@api_router.get("/networks")
+async def get_all_networks(user: dict = Depends(get_current_user)):
+    """Get all networks for line item filtering (public endpoint)"""
+    # Get unique networks from stores
+    pipeline = [
+        {"$group": {"_id": "$network", "count": {"$sum": 1}}},
+        {"$sort": {"_id": 1}}
+    ]
+    results = await db.stores.aggregate(pipeline).to_list(100)
+    
+    # Also get networks from dedicated collection
+    saved_networks = await db.networks.find({}, {"_id": 0}).to_list(100)
+    
+    networks = []
+    for r in results:
+        network_name = r["_id"] or "TV Department"
+        networks.append({
+            "name": network_name,
+            "store_count": r["count"]
+        })
+    
+    # Add saved networks that don't have stores yet
+    existing_names = {n["name"] for n in networks}
+    for sn in saved_networks:
+        if sn["name"] not in existing_names:
+            networks.append({
+                "name": sn["name"],
+                "store_count": 0
+            })
+    
+    return networks
+
 # ============== CPM SETTINGS ==============
 
 @api_router.post("/cpm-settings", response_model=CPMSettingsResponse)

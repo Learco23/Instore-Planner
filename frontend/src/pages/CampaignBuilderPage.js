@@ -32,7 +32,8 @@ import {
   getScreenPackages,
   getSurcharges,
   getCPMSettings,
-  getCurrencySettings
+  getCurrencySettings,
+  getPublicNetworks
 } from '../services/api';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -169,6 +170,7 @@ const CampaignBuilderPage = () => {
   // All stores from all countries for line item selection
   const [allStores, setAllStores] = useState([]);
   const [allStoreOptions, setAllStoreOptions] = useState({ cities: [], states: [], brands: [], networks: ['TV Department'] });
+  const [availableNetworks, setAvailableNetworks] = useState([]);  // Networks from API
   
   // Store search
   const [storeSearchQuery, setStoreSearchQuery] = useState('');
@@ -203,13 +205,14 @@ const CampaignBuilderPage = () => {
 
   const fetchInitialData = async () => {
     try {
-      const [customersRes, countriesRes, surchargesRes, cpmSettingsRes, currenciesRes, packagesRes] = await Promise.all([
+      const [customersRes, countriesRes, surchargesRes, cpmSettingsRes, currenciesRes, packagesRes, networksRes] = await Promise.all([
         getCustomers(),
         getCountries(),
         getSurcharges(),
         getCPMSettings(),
         getCurrencySettings(),
-        getScreenPackages()
+        getScreenPackages(),
+        getPublicNetworks()
       ]);
       setCustomers(customersRes.data);
       setCountries(countriesRes.data);
@@ -218,6 +221,7 @@ const CampaignBuilderPage = () => {
       setCpmSettings(cpmSettingsRes.data);
       setCurrencies(currenciesRes.data);
       setScreenPackages(packagesRes.data || []);
+      setAvailableNetworks(networksRes.data || []);
     } catch (error) {
       toast.error('Daten konnten nicht geladen werden');
     } finally {
@@ -1203,6 +1207,57 @@ const CampaignBuilderPage = () => {
               </div>
             </div>
 
+            {/* LÄNDER AUSWAHL - Oben für bessere UX */}
+            <div className="space-y-3 p-4 bg-[#FFFBEB] border border-[#F59E0B]/30 rounded-sm">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">
+                  Länder ({lineItemForm.filter_countries.length} von {countries.length})
+                </Label>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (lineItemForm.filter_countries.length === countries.length) {
+                      setLineItemForm({ ...lineItemForm, filter_countries: [] });
+                    } else {
+                      setLineItemForm({ ...lineItemForm, filter_countries: countries.map(c => c.id) });
+                    }
+                  }}
+                  className="h-6 text-xs text-[#F59E0B] hover:bg-[#F59E0B]/10"
+                >
+                  {lineItemForm.filter_countries.length === countries.length ? 'Keine' : 'Alle'}
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {countries.map((country) => {
+                  const isSelected = lineItemForm.filter_countries.includes(country.id);
+                  return (
+                    <button
+                      key={country.id}
+                      onClick={() => {
+                        const current = lineItemForm.filter_countries;
+                        if (isSelected) {
+                          setLineItemForm({ ...lineItemForm, filter_countries: current.filter(c => c !== country.id) });
+                        } else {
+                          setLineItemForm({ ...lineItemForm, filter_countries: [...current, country.id] });
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-sm text-sm font-medium transition-colors ${
+                        isSelected
+                          ? 'bg-[#F59E0B] text-white'
+                          : 'bg-white border border-[#E5E7EB] text-[#5E6470] hover:border-[#F59E0B]'
+                      }`}
+                    >
+                      {country.name} ({country.store_count || 0})
+                    </button>
+                  );
+                })}
+              </div>
+              {countries.length === 0 && (
+                <p className="text-xs text-[#5E6470]">Keine Länder verfügbar. Bitte Inventar importieren.</p>
+              )}
+            </div>
+
             {/* Day Targeting */}
             <div className="space-y-2 p-4 bg-[#F9FAFB] rounded-sm">
               <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Tage-Targeting</Label>
@@ -1558,114 +1613,60 @@ const CampaignBuilderPage = () => {
                 </div>
               )}
 
-              {/* Country Multi-Select (TOP LEVEL) */}
-              <div className="space-y-3 p-3 bg-[#F9FAFB] rounded-sm">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs text-[#5E6470] font-semibold">LÄNDER AUSWÄHLEN ({lineItemForm.filter_countries.length} von {countries.length})</Label>
-                  <div className="flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="h-7 text-xs rounded-sm bg-white"
-                      onClick={() => {
-                        if (lineItemForm.filter_countries.length === countries.length) {
-                          setLineItemForm({ ...lineItemForm, filter_countries: [] });
-                        } else {
-                          setLineItemForm({ ...lineItemForm, filter_countries: countries.map(c => c.id) });
-                        }
-                      }}
-                    >
-                      {lineItemForm.filter_countries.length === countries.length ? 'Keine' : 'Alle Länder'}
-                    </Button>
-                  </div>
-                </div>
-                
-                {/* Country Buttons - ohne CPM auf Button */}
-                <div className="flex flex-wrap gap-2">
-                  {countries.map((country) => {
-                    const isSelected = lineItemForm.filter_countries.includes(country.id);
-                    return (
-                      <button
-                        key={country.id}
-                        onClick={() => {
-                          const current = lineItemForm.filter_countries;
-                          if (current.includes(country.id)) {
-                            setLineItemForm({ ...lineItemForm, filter_countries: current.filter(c => c !== country.id) });
-                          } else {
-                            setLineItemForm({ ...lineItemForm, filter_countries: [...current, country.id] });
-                          }
-                        }}
-                        className={`px-3 py-2 rounded text-sm font-medium transition-colors ${
-                          isSelected
-                            ? 'bg-[#DF0000] text-white'
-                            : 'bg-white border border-[#E5E7EB] text-[#5E6470] hover:border-[#DF0000]'
-                        }`}
-                        data-testid={`country-select-${country.id}`}
-                      >
-                        {country.code} - {country.name}
-                      </button>
-                    );
-                  })}
-                  {countries.length === 0 && (
-                    <p className="text-xs text-[#5E6470]">Keine Länder verfügbar. Bitte Inventar importieren.</p>
-                  )}
-                </div>
-
-                {/* CPM Info Box - separate Anzeige der CPM-Werte */}
-                {lineItemForm.filter_countries.length > 0 && (
-                  <div className="mt-2 p-3 bg-white border border-[#E5E7EB] rounded-sm">
-                    {/* Dynamic CPM Display - Shows calculated CPM with surcharges */}
-                    {getDynamicCPM() && (
-                      <div className="mb-3 pb-3 border-b border-[#E5E7EB]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#0A0A0A]">{t('lineItem.calculatedCpm', 'Berechneter CPM')}:</span>
-                          <span className="text-xl font-bold text-[#DF0000]" data-testid="dynamic-cpm-display">€{getDynamicCPM().total.toFixed(2)}</span>
-                        </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] mt-2 text-[#5E6470]">
-                          <span>{t('lineItem.baseCpm', 'Basis')}: €{getDynamicCPM().base.toFixed(2)}</span>
-                          {getDynamicCPM().spotLengthMultiplier !== 1 && (
-                            <span className="text-green-600">× {getDynamicCPM().spotLengthMultiplier}x ({lineItemForm.spot_length}s) = €{getDynamicCPM().spotLengthCpm.toFixed(2)}</span>
-                          )}
-                          {getDynamicCPM().timeSurcharge > 0 && (
-                            <span className="text-yellow-600">+ {t('lineItem.timeSurcharge', 'Zeit/Tag')}: €{getDynamicCPM().timeSurcharge.toFixed(2)}</span>
-                          )}
-                          {getDynamicCPM().storeSurcharge > 0 && (
-                            <span className="text-blue-600">+ {t('lineItem.storeSurcharge', 'Store-Auswahl')}: €{getDynamicCPM().storeSurcharge.toFixed(2)}</span>
-                          )}
-                          {getDynamicCPM().selectableSurcharges > 0 && (
-                            <span className="text-purple-600">+ {t('lineItem.surcharges', 'Aufschläge')}: €{getDynamicCPM().selectableSurcharges.toFixed(2)}</span>
-                          )}
-                        </div>
+              {/* CPM Info Box - shows when countries are selected */}
+              {lineItemForm.filter_countries.length > 0 && (
+                <div className="p-3 bg-white border border-[#E5E7EB] rounded-sm">
+                  {/* Dynamic CPM Display - Shows calculated CPM with surcharges */}
+                  {getDynamicCPM() && (
+                    <div className="mb-3 pb-3 border-b border-[#E5E7EB]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-[#0A0A0A]">{t('lineItem.calculatedCpm', 'Berechneter CPM')}:</span>
+                        <span className="text-xl font-bold text-[#DF0000]" data-testid="dynamic-cpm-display">€{getDynamicCPM().total.toFixed(2)}</span>
                       </div>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] mt-2 text-[#5E6470]">
+                        <span>{t('lineItem.baseCpm', 'Basis')}: €{getDynamicCPM().base.toFixed(2)}</span>
+                        {getDynamicCPM().spotLengthMultiplier !== 1 && (
+                          <span className="text-green-600">× {getDynamicCPM().spotLengthMultiplier}x ({lineItemForm.spot_length}s) = €{getDynamicCPM().spotLengthCpm.toFixed(2)}</span>
+                        )}
+                        {getDynamicCPM().timeSurcharge > 0 && (
+                          <span className="text-yellow-600">+ {t('lineItem.timeSurcharge', 'Zeit/Tag')}: €{getDynamicCPM().timeSurcharge.toFixed(2)}</span>
+                        )}
+                        {getDynamicCPM().storeSurcharge > 0 && (
+                          <span className="text-blue-600">+ {t('lineItem.storeSurcharge', 'Store-Auswahl')}: €{getDynamicCPM().storeSurcharge.toFixed(2)}</span>
+                        )}
+                        {getDynamicCPM().selectableSurcharges > 0 && (
+                          <span className="text-purple-600">+ {t('lineItem.surcharges', 'Aufschläge')}: €{getDynamicCPM().selectableSurcharges.toFixed(2)}</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold text-[#5E6470]">BASIS-CPM PRO LAND</span>
+                    {lineItemForm.filter_countries.length > 1 && (
+                      <span className="text-sm font-bold text-[#5E6470]">
+                        Misch-Basis: €{getMixedCPM()?.toFixed(2) || '—'}
+                      </span>
                     )}
-                    
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-[#5E6470]">BASIS-CPM PRO LAND</span>
-                      {lineItemForm.filter_countries.length > 1 && (
-                        <span className="text-sm font-bold text-[#5E6470]">
-                          Misch-Basis: €{getMixedCPM()?.toFixed(2) || '—'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                      {lineItemForm.filter_countries.map(countryId => {
-                        const country = countries.find(c => c.id === countryId);
-                        const cpm = getCPMForCountry(countryId);
-                        const cpmSetting = cpmSettings.find(s => s.country_id === countryId);
-                        return (
-                          <div key={countryId} className="flex items-center gap-1">
-                            <span className="font-medium">{country?.code || '?'}:</span>
-                            <span className="text-[#5E6470]">€{cpm.toFixed(2)}</span>
-                            {cpmSetting && (
-                              <span className="text-[#5E6470]/60">(Q4: €{cpmSetting.base_cpm_q4?.toFixed(2) || cpm.toFixed(2)})</span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
                   </div>
-                )}
-              </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                    {lineItemForm.filter_countries.map(countryId => {
+                      const country = countries.find(c => c.id === countryId);
+                      const cpm = getCPMForCountry(countryId);
+                      const cpmSetting = cpmSettings.find(s => s.country_id === countryId);
+                      return (
+                        <div key={countryId} className="flex items-center gap-1">
+                          <span className="font-medium">{country?.code || '?'}:</span>
+                          <span className="text-[#5E6470]">€{cpm.toFixed(2)}</span>
+                          {cpmSetting && (
+                            <span className="text-[#5E6470]/60">(Q4: €{cpmSetting.base_cpm_q4?.toFixed(2) || cpm.toFixed(2)})</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Filter Row: City, State, Brand, Contact Class */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1761,26 +1762,39 @@ const CampaignBuilderPage = () => {
                 <div className="space-y-2">
                   <Label className="text-xs text-[#5E6470]">Netz</Label>
                   <div className="flex flex-wrap gap-2 p-2 border border-[#E5E7EB] rounded-sm bg-white max-h-24 overflow-y-auto">
-                    {(allStoreOptions.networks || ['TV Department']).map((network) => (
-                      <button
-                        key={network}
-                        onClick={() => {
-                          const current = lineItemForm.filter_networks || [];
-                          if (current.includes(network)) {
-                            setLineItemForm({ ...lineItemForm, filter_networks: current.filter(n => n !== network) });
-                          } else {
-                            setLineItemForm({ ...lineItemForm, filter_networks: [...current, network] });
-                          }
-                        }}
-                        className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
-                          (lineItemForm.filter_networks || []).includes(network)
-                            ? 'bg-[#F59E0B] text-white'
-                            : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#F59E0B]'
-                        }`}
-                      >
-                        {network}
-                      </button>
-                    ))}
+                    {/* Combine networks from API + networks from stores */}
+                    {(() => {
+                      // Merge available networks from API with networks from stores
+                      const storeNetworks = allStoreOptions.networks || [];
+                      const apiNetworkNames = availableNetworks.map(n => n.name);
+                      const allNetworkNames = [...new Set([...storeNetworks, ...apiNetworkNames])].sort();
+                      
+                      return allNetworkNames.map((network) => {
+                        const apiNetwork = availableNetworks.find(n => n.name === network);
+                        const storeCount = apiNetwork?.store_count || allStores.filter(s => s.network === network).length || 0;
+                        
+                        return (
+                          <button
+                            key={network}
+                            onClick={() => {
+                              const current = lineItemForm.filter_networks || [];
+                              if (current.includes(network)) {
+                                setLineItemForm({ ...lineItemForm, filter_networks: current.filter(n => n !== network) });
+                              } else {
+                                setLineItemForm({ ...lineItemForm, filter_networks: [...current, network] });
+                              }
+                            }}
+                            className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                              (lineItemForm.filter_networks || []).includes(network)
+                                ? 'bg-[#F59E0B] text-white'
+                                : 'bg-[#F9FAFB] border border-[#E5E7EB] text-[#5E6470] hover:border-[#F59E0B]'
+                            }`}
+                          >
+                            {network} ({storeCount})
+                          </button>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
 
