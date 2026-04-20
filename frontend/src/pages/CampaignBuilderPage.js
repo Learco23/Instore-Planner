@@ -1236,11 +1236,42 @@ const CampaignBuilderPage = () => {
                       key={country.id}
                       onClick={() => {
                         const current = lineItemForm.filter_countries;
+                        let newCountries;
                         if (isSelected) {
-                          setLineItemForm({ ...lineItemForm, filter_countries: current.filter(c => c !== country.id) });
+                          newCountries = current.filter(c => c !== country.id);
                         } else {
-                          setLineItemForm({ ...lineItemForm, filter_countries: [...current, country.id] });
+                          newCountries = [...current, country.id];
                         }
+                        
+                        // Auto-adjust hours based on selected countries' opening hours
+                        let newHours = lineItemForm.selected_hours;
+                        if (newCountries.length > 0) {
+                          // Find earliest opening and latest closing across all selected countries
+                          let earliestOpen = 24;
+                          let latestClose = 0;
+                          
+                          newCountries.forEach(countryId => {
+                            const c = countries.find(co => co.id === countryId);
+                            if (c) {
+                              const openHour = c.opening_hour ?? 8;
+                              const closeHour = c.closing_hour ?? 21;
+                              earliestOpen = Math.min(earliestOpen, openHour);
+                              latestClose = Math.max(latestClose, closeHour);
+                            }
+                          });
+                          
+                          // Generate hours array from earliest to latest
+                          newHours = [];
+                          for (let h = earliestOpen; h < latestClose; h++) {
+                            newHours.push(h);
+                          }
+                        }
+                        
+                        setLineItemForm({ 
+                          ...lineItemForm, 
+                          filter_countries: newCountries,
+                          selected_hours: newHours
+                        });
                       }}
                       className={`px-3 py-2 rounded-sm text-sm font-medium transition-colors ${
                         isSelected
@@ -1249,6 +1280,11 @@ const CampaignBuilderPage = () => {
                       }`}
                     >
                       {country.name} ({country.store_count || 0})
+                      {country.opening_hour !== undefined && (
+                        <span className="text-[10px] ml-1 opacity-75">
+                          {country.opening_hour}:00-{country.closing_hour}:00
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -1280,7 +1316,26 @@ const CampaignBuilderPage = () => {
 
             {/* Hour Targeting */}
             <div className="space-y-2 p-4 bg-[#F9FAFB] rounded-sm">
-              <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">Stunden-Targeting ({lineItemForm.selected_hours.length} Stunden)</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs uppercase tracking-[0.1em] font-semibold text-[#5E6470]">
+                  Stunden-Targeting ({lineItemForm.selected_hours.length} Stunden)
+                </Label>
+                {lineItemForm.filter_countries.length > 0 && (
+                  <span className="text-[10px] text-[#5E6470]">
+                    Öffnungszeiten: {(() => {
+                      let earliest = 24, latest = 0;
+                      lineItemForm.filter_countries.forEach(cId => {
+                        const c = countries.find(co => co.id === cId);
+                        if (c) {
+                          earliest = Math.min(earliest, c.opening_hour ?? 8);
+                          latest = Math.max(latest, c.closing_hour ?? 21);
+                        }
+                      });
+                      return `${earliest}:00-${latest}:00`;
+                    })()}
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap gap-1">
                 {HOURS.filter(h => h.value >= 6 && h.value <= 22).map((hour) => (
                   <button

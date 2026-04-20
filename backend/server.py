@@ -114,12 +114,17 @@ class CountryCreate(BaseModel):
     name: str
     currency: str = "EUR"
     code: str
+    opening_hour: Optional[int] = 8   # Default 08:00
+    closing_hour: Optional[int] = 21  # Default 21:00
 
 class CountryResponse(BaseModel):
     id: str
     name: str
     currency: str
     code: str
+    opening_hour: Optional[int] = 8
+    closing_hour: Optional[int] = 21
+    store_count: Optional[int] = 0
 
 class StoreCreate(BaseModel):
     name: str
@@ -574,7 +579,22 @@ async def create_country(country: CountryCreate, user: dict = Depends(get_curren
 @api_router.get("/countries", response_model=List[CountryResponse])
 async def get_countries(user: dict = Depends(get_current_user)):
     countries = await db.countries.find({}, {"_id": 0}).to_list(1000)
-    return [CountryResponse(**c) for c in countries]
+    
+    # Add store counts and ensure opening hours are included
+    result = []
+    for c in countries:
+        store_count = await db.stores.count_documents({"country_id": c["id"]})
+        result.append(CountryResponse(
+            id=c["id"],
+            name=c["name"],
+            currency=c.get("currency", "EUR"),
+            code=c.get("code", c["name"][:3].upper()),
+            opening_hour=c.get("opening_hour", 8),
+            closing_hour=c.get("closing_hour", 21),
+            store_count=store_count
+        ))
+    
+    return result
 
 @api_router.delete("/countries/{country_id}")
 async def delete_country(country_id: str, force: bool = False, user: dict = Depends(get_current_user)):
