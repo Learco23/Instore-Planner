@@ -120,20 +120,19 @@ const AdminPage = () => {
       
       // Load admin-protected data using user token (if user has admin role)
       try {
-        // Use user token first, fallback to old admin token
+        // Use normal user token - backend checks if user has admin role
         const userToken = localStorage.getItem('mms_token');
-        const adminToken = localStorage.getItem('mms_admin_token') || userToken;
         
-        if (adminToken) {
-          const usersRes = await getAdminUsers(adminToken);
+        if (userToken) {
+          const usersRes = await getAdminUsers(userToken);
           setUsers(usersRes.data);
           
           // Load system settings
-          const settingsRes = await getSystemSettings(adminToken);
+          const settingsRes = await getSystemSettings(userToken);
           setSystemSettings(settingsRes.data);
           
           // Load networks
-          const networksRes = await getNetworks(adminToken);
+          const networksRes = await getNetworks(userToken);
           setNetworks(networksRes.data);
         }
       } catch (e) {
@@ -152,8 +151,8 @@ const AdminPage = () => {
     if (!window.confirm(`Benutzer "${userName}" wirklich löschen?`)) return;
     
     try {
-      const adminToken = localStorage.getItem('mms_admin_token');
-      await deleteAdminUser(userId, adminToken);
+      const userToken = localStorage.getItem('mms_token');
+      await deleteAdminUser(userId, userToken);
       setUsers(prev => prev.filter(u => u.id !== userId));
       toast.success('Benutzer gelöscht');
     } catch (error) {
@@ -164,8 +163,8 @@ const AdminPage = () => {
   // Update user role handler
   const handleUpdateUserRole = async (userId, newRole) => {
     try {
-      const adminToken = localStorage.getItem('mms_admin_token');
-      await updateUserRole(userId, newRole, adminToken);
+      const userToken = localStorage.getItem('mms_token');
+      await updateUserRole(userId, newRole, userToken);
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: newRole } : u));
       toast.success('Rolle aktualisiert');
     } catch (error) {
@@ -199,8 +198,8 @@ const AdminPage = () => {
       return;
     }
     try {
-      const adminToken = localStorage.getItem('mms_admin_token');
-      const response = await createNetwork(networkForm, adminToken);
+      const userToken = localStorage.getItem('mms_token');
+      const response = await createNetwork(networkForm, userToken);
       setNetworks(prev => [...prev, response.data]);
       setNetworkForm({ name: '', description: '' });
       setShowNetworkForm(false);
@@ -213,8 +212,8 @@ const AdminPage = () => {
   const handleDeleteNetwork = async (networkName) => {
     if (!window.confirm(`Netz "${networkName}" wirklich löschen? Stores werden auf "Nicht zugeordnet" gesetzt.`)) return;
     try {
-      const adminToken = localStorage.getItem('mms_admin_token');
-      await deleteNetwork(networkName, adminToken);
+      const userToken = localStorage.getItem('mms_token');
+      await deleteNetwork(networkName, userToken);
       setNetworks(prev => prev.filter(n => n.name !== networkName));
       toast.success('Netz gelöscht');
       loadData(); // Reload to update store counts
@@ -230,8 +229,8 @@ const AdminPage = () => {
     }
     try {
       setNetworkAssigning(true);
-      const adminToken = localStorage.getItem('mms_admin_token');
-      const response = await assignStoresToNetworkCsv(networkCsvFile, selectedNetworkForAssign, adminToken);
+      const userToken = localStorage.getItem('mms_token');
+      const response = await assignStoresToNetworkCsv(networkCsvFile, selectedNetworkForAssign, userToken);
       toast.success(`${response.data.updated_count} Stores dem Netz "${selectedNetworkForAssign}" zugeordnet`);
       setNetworkCsvFile(null);
       setSelectedNetworkForAssign('');
@@ -1415,7 +1414,7 @@ const AdminPage = () => {
               {users.length === 0 ? (
                 <div className="text-center py-8 text-[#5E6470]">
                   <Users className="w-12 h-12 mx-auto mb-4 opacity-30" />
-                  <p>{t('admin.noUsersFound', 'Keine Benutzer gefunden oder Admin-Token fehlt')}</p>
+                  <p>{t('admin.noUsersFound', 'Keine Benutzer gefunden')}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -1559,10 +1558,10 @@ const AdminPage = () => {
                     <Button
                       onClick={async () => {
                         try {
-                          const adminToken = localStorage.getItem('mms_admin_token');
+                          const userToken = localStorage.getItem('mms_token');
                           await updateSystemSettings({
                             impression_reduction_percent: systemSettings.impression_reduction_percent
-                          }, adminToken);
+                          }, userToken);
                           toast.success('Einstellung gespeichert');
                         } catch (error) {
                           toast.error('Fehler beim Speichern');
