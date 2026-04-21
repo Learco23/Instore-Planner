@@ -475,6 +475,14 @@ const CampaignBuilderPage = () => {
     // Use allStores for line item (multi-country), or campaign stores as fallback
     let filtered = allStores.length > 0 ? allStores : stores;
     
+    // If a screen package is selected, start with only those stores
+    if (lineItemForm.filter_screen_package) {
+      const pkg = screenPackages.find(p => p.id === lineItemForm.filter_screen_package);
+      if (pkg && pkg.store_ids) {
+        filtered = filtered.filter(s => pkg.store_ids.includes(s.id));
+      }
+    }
+    
     // Filter by selected countries (line item level)
     if (lineItemForm.filter_countries.length > 0) {
       filtered = filtered.filter(s => lineItemForm.filter_countries.includes(s.country_id));
@@ -1267,10 +1275,29 @@ const CampaignBuilderPage = () => {
                           }
                         }
                         
+                        // If a screen package is selected, update selected_stores to only include stores from selected countries
+                        let newSelectedStores = lineItemForm.selected_stores;
+                        if (lineItemForm.filter_screen_package && newCountries.length > 0) {
+                          const pkg = screenPackages.find(p => p.id === lineItemForm.filter_screen_package);
+                          if (pkg && pkg.store_ids) {
+                            const countryStoreIds = allStores
+                              .filter(s => newCountries.includes(s.country_id))
+                              .map(s => s.id);
+                            newSelectedStores = pkg.store_ids.filter(id => countryStoreIds.includes(id));
+                          }
+                        } else if (lineItemForm.filter_screen_package && newCountries.length === 0) {
+                          // No country filter, show all stores from package
+                          const pkg = screenPackages.find(p => p.id === lineItemForm.filter_screen_package);
+                          if (pkg && pkg.store_ids) {
+                            newSelectedStores = pkg.store_ids;
+                          }
+                        }
+                        
                         setLineItemForm({ 
                           ...lineItemForm, 
                           filter_countries: newCountries,
-                          selected_hours: newHours
+                          selected_hours: newHours,
+                          selected_stores: newSelectedStores
                         });
                       }}
                       className={`px-3 py-2 rounded-sm text-sm font-medium transition-colors ${
@@ -1859,17 +1886,25 @@ const CampaignBuilderPage = () => {
                   <Select 
                     value={lineItemForm.filter_screen_package || ''} 
                     onValueChange={(value) => {
-                      setLineItemForm({ ...lineItemForm, filter_screen_package: value === 'none' ? '' : value });
-                      // If a package is selected, auto-select the stores from that package
                       if (value && value !== 'none') {
                         const pkg = screenPackages.find(p => p.id === value);
                         if (pkg && pkg.store_ids) {
+                          // Filter package stores by currently selected countries
+                          let packageStores = pkg.store_ids;
+                          if (lineItemForm.filter_countries.length > 0) {
+                            const countryStoreIds = allStores
+                              .filter(s => lineItemForm.filter_countries.includes(s.country_id))
+                              .map(s => s.id);
+                            packageStores = pkg.store_ids.filter(id => countryStoreIds.includes(id));
+                          }
                           setLineItemForm(prev => ({ 
                             ...prev, 
                             filter_screen_package: value,
-                            selected_stores: pkg.store_ids 
+                            selected_stores: packageStores 
                           }));
                         }
+                      } else {
+                        setLineItemForm({ ...lineItemForm, filter_screen_package: '', selected_stores: [] });
                       }
                     }}
                   >
