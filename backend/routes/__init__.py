@@ -21,6 +21,7 @@ from .forecast import router as forecast_router
 from .stats import router as stats_router
 from .admin import router as admin_router
 from .screen_packages import router as screen_packages_router
+from .holidays import router as holidays_router
 
 __all__ = [
     'auth_router',
@@ -43,4 +44,5 @@ __all__ = [
     'stats_router',
     'admin_router',
     'screen_packages_router',
+    'holidays_router',
 ]

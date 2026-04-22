@@ -200,6 +200,19 @@ export const updateUserRole = (userId, role, token) => axios.put(`${API}/admin/u
 // Stats
 export const getStatsOverview = () => axios.get(`${API}/stats/overview`);
 
+// Holidays
+export const getHolidays = (countryCode, year, region) => {
+  let url = `${API}/holidays/${countryCode}?year=${year}`;
+  if (region) url += `&region=${region}`;
+  return axios.get(url);
+};
+export const getHolidaysInRange = (countryCode, startDate, endDate, region) => {
+  let url = `${API}/holidays/${countryCode}/range?start_date=${startDate}&end_date=${endDate}`;
+  if (region) url += `&region=${region}`;
+  return axios.get(url);
+};
+export const getHolidayRegions = (countryCode) => axios.get(`${API}/holidays/regions/${countryCode}`);
+
 export default {
   login, register, getMe,
   getCountries, createCountry, deleteCountry,
@@ -219,5 +232,6 @@ export default {
   getAdminInventory, updateInventory, clearInventory,
   getStatsOverview,
   getNetworks, createNetwork, deleteNetwork, assignStoresToNetwork, assignStoresToNetworkCsv,
-  updateUserRole
+  updateUserRole,
+  getHolidays, getHolidaysInRange, getHolidayRegions
 };

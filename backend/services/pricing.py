@@ -1,11 +1,12 @@
 """
 Pricing calculation services for DOOH Planning Tool
 """
-from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+from datetime import datetime, timezone, timedelta, date
+from typing import List, Optional, Dict, Set
 from collections import Counter
 
 from core.database import db
+from services.holidays import get_holidays_in_date_range, get_store_region_code
 
 
 async def get_blocked_inventory(
@@ -346,17 +347,7 @@ async def calculate_line_item_pricing(
     # Calculate duration
     days = max(1, (end - start).days + 1)
     
-    targeting_days_count = 0
-    current = start
-    while current <= end:
-        weekday = current.isoweekday()
-        if weekday in selected_days:
-            targeting_days_count += 1
-        current += timedelta(days=1)
-    
-    hours_per_day = len(selected_hours)
-    
-    # Get stores
+    # Get stores first to determine countries/regions for holiday check
     if selected_stores:
         store_query = {"id": {"$in": selected_stores}}
     else:
@@ -365,55 +356,112 @@ async def calculate_line_item_pricing(
     stores = await db.stores.find(store_query, {"_id": 0}).to_list(10000)
     num_stores = len(stores) if stores else 1
     
+    # Build country -> stores mapping and get country codes
+    country_stores_map: Dict[str, List[dict]] = {}
+    for store in stores:
+        cid = store.get("country_id", "")
+        if cid not in country_stores_map:
+            country_stores_map[cid] = []
+        country_stores_map[cid].append(store)
+    
+    # Get country codes for holiday lookup
+    country_ids = list(country_stores_map.keys())
+    countries_data = await db.countries.find(
+        {"id": {"$in": country_ids}}, 
+        {"_id": 0, "id": 1, "code": 1}
+    ).to_list(100)
+    country_id_to_code = {c["id"]: c.get("code", "") for c in countries_data}
+    
+    # Get holidays for all relevant countries
+    start_date_obj = start.date() if hasattr(start, 'date') else date(start.year, start.month, start.day)
+    end_date_obj = end.date() if hasattr(end, 'date') else date(end.year, end.month, end.day)
+    
+    country_holidays: Dict[str, Set[date]] = {}
+    for country_id, code in country_id_to_code.items():
+        if code:
+            holidays_dict = get_holidays_in_date_range(code, start_date_obj, end_date_obj)
+            country_holidays[country_id] = set(holidays_dict.keys())
+    
+    # Count targeting days PER DATE (not just weekday counts) to handle holidays properly
+    targeting_dates: List[date] = []
+    current = start
+    while current <= end:
+        weekday = current.isoweekday()
+        if weekday in selected_days:
+            current_date = current.date() if hasattr(current, 'date') else date(current.year, current.month, current.day)
+            targeting_dates.append(current_date)
+        current += timedelta(days=1)
+    
+    targeting_days_count = len(targeting_dates)
+    hours_per_day = len(selected_hours)
+    
     # Calculate PLAYOUTS
     slots_per_loop = (loop_length_seconds * (ad_share_percentage / 100)) / spot_length
     slots_per_hour = 3600 / loop_length_seconds * slots_per_loop
-    total_playouts = int(slots_per_hour * hours_per_day * targeting_days_count * num_stores)
     
-    # Calculate IMPRESSIONS using AMC values
+    # Calculate IMPRESSIONS using AMC values, accounting for holidays
     total_impressions = 0
     total_playouts_recalc = 0
-    
-    weekday_counts = {}
-    current = start
-    while current <= end:
-        wd = current.isoweekday()
-        weekday_counts[wd] = weekday_counts.get(wd, 0) + 1
-        current += timedelta(days=1)
+    total_holiday_days = 0
+    holidays_found = []
     
     for store in stores:
         amc_data = store.get("amc_data") or {}
         store_requests_per_hour = store.get("requests_per_hour") or 48
+        store_country_id = store.get("country_id", "")
+        store_state = store.get("state", "")
+        store_country_code = country_id_to_code.get(store_country_id, "")
+        
+        # Get regional holidays for this store if available
+        store_region = await get_store_region_code(store) if store_state else None
+        if store_region and store_country_code:
+            regional_holidays = get_holidays_in_date_range(
+                store_country_code, start_date_obj, end_date_obj, store_region
+            )
+            store_holidays = set(regional_holidays.keys())
+        else:
+            # Use national holidays for this country
+            store_holidays = country_holidays.get(store_country_id, set())
         
         store_impressions = 0
         store_playouts = 0
+        store_holiday_days = 0
         
-        if amc_data and len(amc_data) > 0:
-            for day in selected_days:
-                day_key = str(day)
-                if day_key in amc_data:
-                    hourly_data = amc_data[day_key]
-                    if isinstance(hourly_data, list):
-                        for hour in selected_hours:
-                            if 0 <= hour < len(hourly_data):
-                                amc_multiplier = float(hourly_data[hour]) if hourly_data[hour] else 0.0
-                                occurrences = weekday_counts.get(day, 0)
-                                slot_playouts = store_requests_per_hour * occurrences
-                                store_playouts += slot_playouts
-                                store_impressions += amc_multiplier * slot_playouts
+        # Calculate per-date to handle holidays
+        for target_date in targeting_dates:
+            weekday = target_date.isoweekday()
             
-            total_impressions += store_impressions
-            total_playouts_recalc += store_playouts
-        else:
-            total_occurrences = sum(weekday_counts.get(d, 0) for d in selected_days)
-            store_playouts = store_requests_per_hour * hours_per_day * total_occurrences
-            store_impressions = store_playouts
+            # Check if this date is a holiday for this store's location
+            if target_date in store_holidays:
+                store_holiday_days += 1
+                # Holiday = store closed = 0 impressions
+                continue
             
-            total_impressions += int(store_impressions)
-            total_playouts_recalc += store_playouts
+            # Normal business day - calculate impressions
+            day_key = str(weekday)
+            if amc_data and day_key in amc_data:
+                hourly_data = amc_data[day_key]
+                if isinstance(hourly_data, list):
+                    for hour in selected_hours:
+                        if 0 <= hour < len(hourly_data):
+                            amc_multiplier = float(hourly_data[hour]) if hourly_data[hour] else 0.0
+                            slot_playouts = store_requests_per_hour
+                            store_playouts += slot_playouts
+                            store_impressions += amc_multiplier * slot_playouts
+            else:
+                # No AMC data - use 1:1 ratio
+                store_playouts += store_requests_per_hour * hours_per_day
+                store_impressions += store_requests_per_hour * hours_per_day
+        
+        total_impressions += store_impressions
+        total_playouts_recalc += store_playouts
+        total_holiday_days += store_holiday_days
     
     if total_playouts_recalc > 0:
         total_playouts = int(total_playouts_recalc)
+    else:
+        # Fallback calculation without holiday adjustment
+        total_playouts = int(slots_per_hour * hours_per_day * targeting_days_count * num_stores)
     
     # Apply target SOV
     effective_sov = max(1.0, min(100.0, target_sov))
@@ -491,5 +539,7 @@ async def calculate_line_item_pricing(
         "total_ad_requests": total_ad_requests,
         "blocked_playouts": blocked_playouts,
         "available_slots": available_slots,
-        "fillrate": fillrate
+        "fillrate": fillrate,
+        "holiday_days_excluded": total_holiday_days,
+        "working_days": targeting_days_count * num_stores - total_holiday_days
     }

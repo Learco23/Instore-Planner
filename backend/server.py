@@ -35,6 +35,7 @@ from routes import (
     stats_router,
     admin_router,
     screen_packages_router,
+    holidays_router,
 )
 
 # Configure logging
@@ -95,6 +96,7 @@ api_router.include_router(forecast_router)
 api_router.include_router(stats_router)
 api_router.include_router(admin_router)
 api_router.include_router(screen_packages_router)
+api_router.include_router(holidays_router)
 
 # Mount API router
 app.include_router(api_router, prefix="/api")
