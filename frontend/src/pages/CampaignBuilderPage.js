@@ -799,6 +799,12 @@ const CampaignBuilderPage = () => {
   const totalNetNetPrice = lineItems.reduce((sum, li) => sum + (li.net_net_price || li.net_price || li.gross_price || 0), 0);
   const totalImpressions = lineItems.reduce((sum, li) => sum + (li.impressions || 0), 0);
   const totalPlayouts = lineItems.reduce((sum, li) => sum + (li.playouts || 0), 0);
+  
+  // Calculate campaign-level weighted average CPM
+  // Formula: CPM = Gross Price / (Impressions / 1000)
+  const campaignAverageCPM = totalImpressions > 0 
+    ? totalGrossPrice / (totalImpressions / 1000)
+    : 0;
 
   if (loading) {
     return (
@@ -1099,6 +1105,21 @@ const CampaignBuilderPage = () => {
                   <p className="text-[9px] text-[#5E6470]">Ausspielungen</p>
                 </div>
               </div>
+
+              {/* Campaign Average CPM Display */}
+              {totalImpressions > 0 && (
+                <div className="p-4 bg-[#DF0000]/5 border border-[#DF0000]/20 rounded-sm">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#DF0000] mb-1">⌀ CPM Kampagne</p>
+                      <p className="text-[9px] text-[#5E6470]">Gewichteter Durchschnitt</p>
+                    </div>
+                    <p className="text-xl font-bold text-[#DF0000]" data-testid="campaign-average-cpm">
+                      €{campaignAverageCPM.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div>

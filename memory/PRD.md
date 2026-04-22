@@ -1,6 +1,25 @@
 # MMS Store Activator - PRD (RM Instore Planner)
 
-## Last Updated: April 20, 2026
+## Last Updated: April 22, 2026
+
+## Session Summary (April 22, 2026) - Pricing/CPM Fixes
+
+### ✅ Kampagnen-Level CPM Display (P0 - FERTIG)
+- **Problem:** CPM wurde nur auf Line-Item-Ebene angezeigt, nicht auf Kampagnen-Ebene
+- **Lösung:** Gewichteter Durchschnitts-CPM für die gesamte Kampagne implementiert
+  - Formel: `Kampagnen-CPM = Brutto Media / (Impressions / 1000)`
+  - Neue UI-Box in der Zusammenfassung: "⌀ CPM KAMPAGNE" mit rotem Highlight
+  - Zeigt nur an wenn Impressions > 0
+
+### ✅ Falsche Zuschlagsberechnung behoben (P0 - FERTIG)
+- **Problem:** Bei Standard-Auswahl (alle 7 Tage, alle Stunden) wurde fälschlicherweise ein Zeit-Zuschlag angezeigt
+- **Lösung:** `getDynamicCPM()` Funktion korrigiert - prüft nun korrekt gegen die verfügbaren Öffnungszeiten des Landes
+- Zeit-Zuschlag wird NUR angewendet wenn tatsächlich weniger Tage/Stunden als verfügbar ausgewählt sind
+
+### Dateien geändert:
+- `/app/frontend/src/pages/CampaignBuilderPage.js` - Zeile ~803 (campaignAverageCPM), Zeile ~1109 (CPM Display)
+
+---
 
 ## Session Summary (April 20, 2026) - Backend Refactoring
 
