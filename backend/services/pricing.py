@@ -350,6 +350,10 @@ async def calculate_line_item_pricing(
     # Get stores first to determine countries/regions for holiday check
     if selected_stores:
         store_query = {"id": {"$in": selected_stores}}
+    elif filter_countries:
+        store_query = {"country_id": {"$in": filter_countries}}
+    elif country_id:
+        store_query = {"country_id": country_id}
     else:
         store_query = {}
     
