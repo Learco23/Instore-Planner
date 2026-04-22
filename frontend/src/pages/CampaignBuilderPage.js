@@ -345,16 +345,32 @@ const CampaignBuilderPage = () => {
     if (selectedCountryIds.length > 0) {
       const setting = cpmSettings.find(s => selectedCountryIds.includes(s.country_id));
       if (setting) {
-        // Apply time surcharge if not all hours selected
-        const allHoursSelected = lineItemForm.selected_hours.length === 14; // 08:00 - 21:00
+        // Get opening hours for selected countries
+        let expectedHours = 14; // Default 8-21
+        if (selectedCountryIds.length > 0) {
+          const selectedCountryData = countries.filter(c => selectedCountryIds.includes(c.id));
+          if (selectedCountryData.length > 0) {
+            const earliest = Math.min(...selectedCountryData.map(c => c.opening_hour ?? 8));
+            const latest = Math.max(...selectedCountryData.map(c => c.closing_hour ?? 21));
+            expectedHours = latest - earliest + 1;
+          }
+        }
+        
+        // Apply time surcharge only if LESS than full selection
+        const allHoursSelected = lineItemForm.selected_hours.length >= expectedHours;
         const allDaysSelected = lineItemForm.selected_days.length === 7;
         if (!allHoursSelected || !allDaysSelected) {
           timeSurcharge = setting.time_surcharge || 1.0;
         }
         
-        // Apply store surcharge if specific stores selected
+        // Apply store surcharge only if SPECIFIC stores selected (not all)
         if (lineItemForm.selected_stores.length > 0) {
-          storeSurcharge = setting.store_surcharge || 1.0;
+          // Check if all stores in the selected countries are selected
+          const storesInCountries = allStores.filter(s => selectedCountryIds.includes(s.country_id));
+          const allStoresSelected = lineItemForm.selected_stores.length >= storesInCountries.length;
+          if (!allStoresSelected) {
+            storeSurcharge = setting.store_surcharge || 1.0;
+          }
         }
       }
     }
