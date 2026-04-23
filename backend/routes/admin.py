@@ -34,6 +34,11 @@ class NetworkCreate(BaseModel):
     description: str = ""
 
 
+class NetworkUpdate(BaseModel):
+    new_name: str
+    description: Optional[str] = None
+
+
 class NetworkAssignRequest(BaseModel):
     store_ids: List[str]
     network_name: str
@@ -322,6 +327,39 @@ async def delete_network(network_name: str, admin: dict = Depends(get_admin_user
     await db.stores.update_many({"network": network_name}, {"$set": {"network": "Nicht zugeordnet"}})
     await db.networks.delete_one({"name": network_name})
     return {"status": "deleted", "network": network_name}
+
+
+@router.put("/networks/{network_name}")
+async def rename_network(network_name: str, update: NetworkUpdate, admin: dict = Depends(get_admin_user)):
+    """Rename a network - updates both networks collection and all stores with this network"""
+    # Check if new name already exists (unless it's the same name)
+    if update.new_name != network_name:
+        existing = await db.networks.find_one({"name": update.new_name})
+        if existing:
+            raise HTTPException(status_code=400, detail=f"Netz '{update.new_name}' existiert bereits")
+    
+    # Update the network in networks collection
+    update_data = {"name": update.new_name}
+    if update.description is not None:
+        update_data["description"] = update.description
+    
+    network_result = await db.networks.update_one(
+        {"name": network_name},
+        {"$set": update_data}
+    )
+    
+    # Update all stores that have this network
+    stores_result = await db.stores.update_many(
+        {"network": network_name},
+        {"$set": {"network": update.new_name}}
+    )
+    
+    return {
+        "status": "renamed",
+        "old_name": network_name,
+        "new_name": update.new_name,
+        "stores_updated": stores_result.modified_count
+    }
 
 
 @router.post("/networks/assign")

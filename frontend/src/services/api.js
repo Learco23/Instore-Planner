@@ -177,6 +177,9 @@ export const createNetwork = (data, token) => axios.post(`${API}/admin/networks`
 export const deleteNetwork = (networkName, token) => axios.delete(`${API}/admin/networks/${encodeURIComponent(networkName)}`, {
   headers: { Authorization: `Bearer ${token}` }
 });
+export const renameNetwork = (oldName, data, token) => axios.put(`${API}/admin/networks/${encodeURIComponent(oldName)}`, data, {
+  headers: { Authorization: `Bearer ${token}` }
+});
 export const assignStoresToNetwork = (data, token) => axios.post(`${API}/admin/networks/assign`, data, {
   headers: { Authorization: `Bearer ${token}` }
 });
@@ -231,7 +234,7 @@ export default {
   syncToSalesforce,
   getAdminInventory, updateInventory, clearInventory,
   getStatsOverview,
-  getNetworks, createNetwork, deleteNetwork, assignStoresToNetwork, assignStoresToNetworkCsv,
+  getNetworks, createNetwork, deleteNetwork, renameNetwork, assignStoresToNetwork, assignStoresToNetworkCsv,
   updateUserRole,
   getHolidays, getHolidaysInRange, getHolidayRegions
 };

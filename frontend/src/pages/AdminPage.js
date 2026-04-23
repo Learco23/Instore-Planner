@@ -28,6 +28,7 @@ import {
   getNetworks,
   createNetwork,
   deleteNetwork,
+  renameNetwork,
   assignStoresToNetworkCsv,
   updateUserRole
 } from '../services/api';
@@ -97,6 +98,10 @@ const AdminPage = () => {
   const [networkCsvFile, setNetworkCsvFile] = useState(null);
   const [networkAssigning, setNetworkAssigning] = useState(false);
   const networkFileInputRef = useRef(null);
+  
+  // Network editing state
+  const [editingNetwork, setEditingNetwork] = useState(null);
+  const [editNetworkForm, setEditNetworkForm] = useState({ new_name: '', description: '' });
 
   useEffect(() => {
     loadData();
@@ -219,6 +224,36 @@ const AdminPage = () => {
       loadData(); // Reload to update store counts
     } catch (error) {
       toast.error('Fehler beim Löschen');
+    }
+  };
+
+  const handleEditNetwork = (network) => {
+    setEditingNetwork(network);
+    setEditNetworkForm({ new_name: network.name, description: network.description || '' });
+  };
+
+  const handleSaveNetworkEdit = async () => {
+    if (!editNetworkForm.new_name.trim()) {
+      toast.error('Netzname erforderlich');
+      return;
+    }
+    try {
+      const userToken = localStorage.getItem('mms_token');
+      const response = await renameNetwork(editingNetwork.name, editNetworkForm, userToken);
+      
+      // Update local state
+      setNetworks(prev => prev.map(n => 
+        n.name === editingNetwork.name 
+          ? { ...n, name: editNetworkForm.new_name, description: editNetworkForm.description }
+          : n
+      ));
+      
+      setEditingNetwork(null);
+      setEditNetworkForm({ new_name: '', description: '' });
+      toast.success(`Netz umbenannt: "${editingNetwork.name}" → "${editNetworkForm.new_name}" (${response.data.stores_updated} Stores aktualisiert)`);
+      loadData(); // Reload to get updated store counts
+    } catch (error) {
+      toast.error('Fehler beim Umbenennen: ' + (error.response?.data?.detail || error.message));
     }
   };
 
@@ -1175,26 +1210,85 @@ const AdminPage = () => {
                         key={network.name} 
                         className="flex items-center justify-between p-3 border border-[#E5E7EB] rounded-sm bg-white hover:bg-[#F9FAFB]"
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-[#F59E0B]/10 rounded-sm flex items-center justify-center">
-                            <Network className="w-5 h-5 text-[#F59E0B]" />
+                        {editingNetwork && editingNetwork.name === network.name ? (
+                          // Edit mode
+                          <div className="flex-1 flex items-center gap-3">
+                            <div className="w-10 h-10 bg-[#F59E0B]/10 rounded-sm flex items-center justify-center">
+                              <Edit2 className="w-5 h-5 text-[#F59E0B]" />
+                            </div>
+                            <div className="flex-1 space-y-2">
+                              <Input
+                                value={editNetworkForm.new_name}
+                                onChange={(e) => setEditNetworkForm(prev => ({ ...prev, new_name: e.target.value }))}
+                                placeholder="Neuer Netzname"
+                                className="rounded-sm"
+                                autoFocus
+                                data-testid="edit-network-name-input"
+                              />
+                              <Input
+                                value={editNetworkForm.description}
+                                onChange={(e) => setEditNetworkForm(prev => ({ ...prev, description: e.target.value }))}
+                                placeholder="Beschreibung (optional)"
+                                className="rounded-sm text-sm"
+                              />
+                            </div>
+                            <div className="flex gap-1">
+                              <Button
+                                size="sm"
+                                className="bg-[#10B981] hover:bg-[#059669] text-white rounded-sm"
+                                onClick={handleSaveNetworkEdit}
+                                data-testid="save-network-edit-btn"
+                              >
+                                <Save className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingNetwork(null);
+                                  setEditNetworkForm({ new_name: '', description: '' });
+                                }}
+                              >
+                                Abbrechen
+                              </Button>
+                            </div>
                           </div>
-                          <div>
-                            <p className="font-medium">{network.name}</p>
-                            <p className="text-sm text-[#5E6470]">
-                              {network.store_count} Stores
-                              {network.description && ` • ${network.description}`}
-                            </p>
-                          </div>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-[#EF4444] hover:bg-[#EF4444]/10"
-                          onClick={() => handleDeleteNetwork(network.name)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        ) : (
+                          // View mode
+                          <>
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-[#F59E0B]/10 rounded-sm flex items-center justify-center">
+                                <Network className="w-5 h-5 text-[#F59E0B]" />
+                              </div>
+                              <div>
+                                <p className="font-medium">{network.name}</p>
+                                <p className="text-sm text-[#5E6470]">
+                                  {network.store_count} Stores
+                                  {network.description && ` • ${network.description}`}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-[#0055FF] hover:bg-[#0055FF]/10"
+                                onClick={() => handleEditNetwork(network)}
+                                data-testid={`edit-network-${network.name.replace(/\s+/g, '-').toLowerCase()}`}
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-[#EF4444] hover:bg-[#EF4444]/10"
+                                onClick={() => handleDeleteNetwork(network.name)}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>

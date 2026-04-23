@@ -1,6 +1,23 @@
 # MMS Store Activator - PRD (RM Instore Planner)
 
-## Last Updated: April 22, 2026
+## Last Updated: April 23, 2026
+
+## Session Summary (April 23, 2026) - Network Renaming Feature
+
+### ✅ Netz-Umbenennung (Feature - FERTIG)
+- **Funktion:** Netzwerke können im Admin Panel umbenannt werden
+- **Auswirkung:** 
+  - Der neue Name wird automatisch auf alle zugehörigen Stores übertragen
+  - Der neue Name erscheint sofort in der Kampagnenplanung (Line Item Netz-Filter)
+- **Backend:** Neue Route `PUT /api/admin/networks/{network_name}` in `/app/backend/routes/admin.py`
+- **Frontend:** Inline-Edit-Modus in der Netzwerk-Liste (`AdminPage.js`)
+
+### Dateien geändert:
+- `/app/backend/routes/admin.py` - NetworkUpdate Model + PUT Route
+- `/app/frontend/src/services/api.js` - renameNetwork Funktion
+- `/app/frontend/src/pages/AdminPage.js` - Edit-Button und Inline-Edit-Form
+
+---
 
 ## Session Summary (April 22, 2026) - Pricing/CPM Fixes
 
