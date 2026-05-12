@@ -1,0 +1,48 @@
+# Ignore files for Docker build
+
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Build outputs
+build/
+dist/
+*.egg-info/
+
+# Environment files (secrets should be set via Cloud Run env vars)
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Test files
+coverage/
+.coverage
+htmlcov/
+
+# Git
+.git/
+.gitignore
+
+# Documentation (not needed in container)
+*.md
+!README.md
+
+# Docker files (don't need nested docker files)
+Dockerfile
+docker-compose*.yml

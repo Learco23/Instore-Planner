@@ -1,0 +1,64 @@
+# RM Instore Planner - Docker Compose für lokale Entwicklung
+# Simuliert Cloud Run Umgebung lokal
+
+version: '3.8'
+
+services:
+  # MongoDB (lokale Entwicklung)
+  mongodb:
+    image: mongo:7
+    container_name: rm-instore-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=rm_instore_planner
+    networks:
+      - rm-instore-network
+
+  # Backend (FastAPI)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: rm-instore-backend
+    ports:
+      - "8001:8080"
+    environment:
+      - PORT=8080
+      - MONGO_URL=mongodb://mongodb:27017
+      - DB_NAME=rm_instore_planner
+      - CORS_ORIGINS=*
+      - JWT_SECRET=${JWT_SECRET:-your-secret-key-change-in-production}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+    depends_on:
+      - mongodb
+    networks:
+      - rm-instore-network
+    restart: unless-stopped
+
+  # Frontend (React + Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - REACT_APP_BACKEND_URL=http://localhost:8001
+    container_name: rm-instore-frontend
+    ports:
+      - "3000:8080"
+    environment:
+      - PORT=8080
+    depends_on:
+      - backend
+    networks:
+      - rm-instore-network
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+
+networks:
+  rm-instore-network:
+    driver: bridge

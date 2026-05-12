@@ -1,0 +1,89 @@
+# Cloud Build Konfiguration für automatisches Deployment
+# Trigger: Push zu main Branch
+
+steps:
+  # Backend bauen
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/backend:$COMMIT_SHA', '-t', 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/backend:latest', './backend']
+    id: 'build-backend'
+
+  # Frontend bauen (mit Backend URL)
+  - name: 'gcr.io/cloud-builders/docker'
+    args: 
+      - 'build'
+      - '--build-arg'
+      - 'REACT_APP_BACKEND_URL=${_BACKEND_URL}'
+      - '-t'
+      - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/frontend:$COMMIT_SHA'
+      - '-t'
+      - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/frontend:latest'
+      - './frontend'
+    id: 'build-frontend'
+
+  # Backend Image pushen
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/backend:$COMMIT_SHA']
+    id: 'push-backend'
+    waitFor: ['build-backend']
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/backend:latest']
+    waitFor: ['push-backend']
+
+  # Frontend Image pushen
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/frontend:$COMMIT_SHA']
+    id: 'push-frontend'
+    waitFor: ['build-frontend']
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/frontend:latest']
+    waitFor: ['push-frontend']
+
+  # Backend zu Cloud Run deployen
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'rm-instore-backend'
+      - '--image'
+      - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/backend:$COMMIT_SHA'
+      - '--region'
+      - 'europe-west1'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+    id: 'deploy-backend'
+    waitFor: ['push-backend']
+
+  # Frontend zu Cloud Run deployen
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'rm-instore-frontend'
+      - '--image'
+      - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/frontend:$COMMIT_SHA'
+      - '--region'
+      - 'europe-west1'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+    id: 'deploy-frontend'
+    waitFor: ['push-frontend']
+
+# Substitution variables (set in Cloud Build Trigger)
+substitutions:
+  _BACKEND_URL: 'https://rm-instore-backend-xxxxx-ew.a.run.app'
+
+# Build timeout
+timeout: '1200s'
+
+# Images to store in Artifact Registry
+images:
+  - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/backend:$COMMIT_SHA'
+  - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/backend:latest'
+  - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/frontend:$COMMIT_SHA'
+  - 'europe-west1-docker.pkg.dev/$PROJECT_ID/rm-instore/frontend:latest'

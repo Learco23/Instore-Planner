@@ -2,6 +2,31 @@
 
 ## Last Updated: April 23, 2026
 
+## Session Summary (April 23, 2026) - Cloud Run Deployment Setup
+
+### ✅ Google Cloud Run Deployment (FERTIG)
+Die Anwendung ist jetzt Cloud Run-ready mit folgenden Dateien:
+
+| Datei | Beschreibung |
+|-------|--------------|
+| `/app/backend/Dockerfile` | FastAPI + gunicorn für Production |
+| `/app/frontend/Dockerfile` | Multi-stage Build (Node → nginx) |
+| `/app/frontend/nginx.conf` | Optimierte nginx Config mit SPA Support |
+| `/app/docker-compose.yml` | Lokales Testing mit MongoDB |
+| `/app/cloudbuild.yaml` | CI/CD Pipeline für automatisches Deployment |
+| `/app/CLOUD_RUN_DEPLOYMENT.md` | Ausführliche Deployment-Anleitung |
+| `/app/backend/.dockerignore` | Optimierter Build-Context |
+| `/app/frontend/.dockerignore` | Optimierter Build-Context |
+
+### Änderungen am Code:
+- `/app/backend/server.py`: Port jetzt via `PORT` Umgebungsvariable (Cloud Run kompatibel)
+
+### Wichtig:
+- **Emergent Deployment funktioniert weiterhin** - Änderungen sind abwärtskompatibel
+- **MongoDB Atlas erforderlich** für Cloud Run (externe Datenbank)
+
+---
+
 ## Session Summary (April 23, 2026) - Network Renaming Feature
 
 ### ✅ Netz-Umbenennung (Feature - FERTIG)
