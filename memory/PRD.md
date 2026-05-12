@@ -1,6 +1,31 @@
 # MMS Store Activator - PRD (RM Instore Planner)
 
-## Last Updated: April 23, 2026
+## Last Updated: May 12, 2026
+
+## Session Summary (May 12, 2026) - New Features
+
+### ✅ Feature 1: Bulk Geocoder Integration (FERTIG)
+- **Ort:** Stores-Seite, aufklappbare Sektion via "Geocoder" Button
+- **Funktion:** 
+  - Excel-Upload (.xlsx/.xls) mit Adressen
+  - Konvertierung zu Koordinaten (Lat/Lng) via Nominatim (OpenStreetMap)
+  - Rate-Limit: 1 Anfrage/Sekunde (wie externes Tool)
+  - Fortschrittsanzeige + Fehlerübersicht
+  - Download der Ergebnisse als Excel
+- **Dateien:** `/app/frontend/src/components/BulkGeocoder.js` (neu)
+
+### ✅ Feature 2: CSV Import mit Exkludieren-Modus (FERTIG)
+- **Ort:** Stores-Seite UND Campaign Builder (Line Item Dialog)
+- **Funktion:**
+  - Beim CSV-Upload erscheint Modus-Auswahl-Dialog:
+    - **Selektieren** (grün): Stores aus Datei werden ausgewählt
+    - **Exkludieren** (rot): Stores aus Datei werden ABgewählt
+  - Bei Exkludieren: Falls keine Stores ausgewählt, werden erst alle gefilterten Stores ausgewählt, dann die aus der Datei entfernt
+- **Dateien geändert:** 
+  - `/app/frontend/src/pages/StoresPage.js`
+  - `/app/frontend/src/pages/CampaignBuilderPage.js`
+
+---
 
 ## Session Summary (April 23, 2026) - Cloud Run Deployment Setup
 

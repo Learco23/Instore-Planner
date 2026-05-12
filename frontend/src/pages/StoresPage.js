@@ -7,11 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Checkbox } from '../components/ui/checkbox';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible';
 import { getStores, getCountries, deleteStore, getNetworks, getScreenPackages, createScreenPackage, updateScreenPackage, deleteScreenPackage } from '../services/api';
 import { toast } from 'sonner';
-import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save, Upload, Target, X } from 'lucide-react';
+import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save, Upload, Target, X, Globe, ChevronDown, ChevronUp } from 'lucide-react';
 import StoreMap from '../components/StoreMap';
 import POIFilter from '../components/POIFilter';
+import BulkGeocoder from '../components/BulkGeocoder';
 import * as XLSX from 'xlsx';
 
 const StoresPage = () => {
@@ -37,6 +39,14 @@ const StoresPage = () => {
   const [packageDialogOpen, setPackageDialogOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState(null);
   const [packageForm, setPackageForm] = useState({ name: '', description: '' });
+  
+  // CSV Upload mode: 'select' or 'exclude'
+  const [csvUploadMode, setCsvUploadMode] = useState('select');
+  const [showCsvModeDialog, setShowCsvModeDialog] = useState(false);
+  const [pendingCsvFile, setPendingCsvFile] = useState(null);
+  
+  // Geocoder section
+  const [showGeocoder, setShowGeocoder] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -219,11 +229,27 @@ const StoresPage = () => {
     }
   };
 
-  // CSV/Excel Upload to select stores
+  // CSV/Excel Upload - opens mode selection dialog
   const handleFileUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    
+    // Store the file and open mode selection dialog
+    setPendingCsvFile(file);
+    setShowCsvModeDialog(true);
+    
+    // Reset input
+    event.target.value = '';
+  };
 
+  // Process CSV file with selected mode
+  const processCsvFile = (mode) => {
+    if (!pendingCsvFile) return;
+    
+    const file = pendingCsvFile;
+    setCsvUploadMode(mode);
+    setShowCsvModeDialog(false);
+    
     try {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -264,8 +290,27 @@ const StoresPage = () => {
         });
 
         if (matchedStoreIds.size > 0) {
-          setSelectedStores(matchedStoreIds);
-          toast.success(t('stores.uploadSuccess', '{{count}} Stores aus Datei markiert', { count: matchedStoreIds.size }));
+          if (mode === 'select') {
+            // SELECT mode: set selection to matched stores
+            setSelectedStores(matchedStoreIds);
+            toast.success(t('stores.uploadSelectSuccess', '{{count}} Stores aus Datei ausgewählt', { count: matchedStoreIds.size }));
+          } else {
+            // EXCLUDE mode: remove matched stores from current selection
+            // If nothing selected, first select all filtered stores, then exclude
+            setSelectedStores(prev => {
+              let baseSet;
+              if (prev.size === 0) {
+                // Select all filtered stores first
+                baseSet = new Set(filteredStores.map(s => s.id));
+              } else {
+                baseSet = new Set(prev);
+              }
+              // Remove matched stores
+              matchedStoreIds.forEach(id => baseSet.delete(id));
+              return baseSet;
+            });
+            toast.success(t('stores.uploadExcludeSuccess', '{{count}} Stores aus Datei exkludiert', { count: matchedStoreIds.size }));
+          }
         } else {
           toast.error(t('stores.uploadNoMatch', 'Keine passenden Stores gefunden. Prüfen Sie die IDs in der Datei.'));
         }
@@ -275,8 +320,7 @@ const StoresPage = () => {
       toast.error(t('stores.uploadError', 'Fehler beim Lesen der Datei'));
     }
     
-    // Reset input
-    event.target.value = '';
+    setPendingCsvFile(null);
   };
 
   // Selection handlers
@@ -451,8 +495,27 @@ const StoresPage = () => {
             <Download className="w-4 h-4 mr-2" />
             {t('stores.downloadSelected', 'Auswahl')} ({selectedStores.size})
           </Button>
+          {/* Geocoder Toggle */}
+          <Button
+            onClick={() => setShowGeocoder(!showGeocoder)}
+            variant={showGeocoder ? "default" : "outline"}
+            className={showGeocoder 
+              ? "bg-[#0055FF] hover:bg-[#0044CC] text-white rounded-sm"
+              : "rounded-sm border-[#0055FF] text-[#0055FF] hover:bg-[#0055FF] hover:text-white"
+            }
+            data-testid="toggle-geocoder-btn"
+          >
+            <Globe className="w-4 h-4 mr-2" />
+            {t('stores.geocoder', 'Geocoder')}
+            {showGeocoder ? <ChevronUp className="w-4 h-4 ml-1" /> : <ChevronDown className="w-4 h-4 ml-1" />}
+          </Button>
         </div>
       </div>
+
+      {/* Geocoder Section (Collapsible) */}
+      {showGeocoder && (
+        <BulkGeocoder onStoresUpdated={fetchStores} />
+      )}
 
       {/* Filters */}
       <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
@@ -796,6 +859,56 @@ const StoresPage = () => {
             >
               <Save className="w-4 h-4 mr-2" />
               {t('common.save', 'Speichern')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* CSV Upload Mode Selection Dialog */}
+      <Dialog open={showCsvModeDialog} onOpenChange={setShowCsvModeDialog}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle className="text-[#0A0A0A] font-semibold">
+              {t('stores.csvModeTitle', 'Import-Modus wählen')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            <p className="text-sm text-[#5E6470]">
+              {t('stores.csvModeDescription', 'Wie sollen die Stores aus der Datei verarbeitet werden?')}
+            </p>
+            <Button
+              onClick={() => processCsvFile('select')}
+              className="w-full justify-start bg-[#10B981] hover:bg-[#059669] text-white rounded-sm"
+              data-testid="csv-mode-select-btn"
+            >
+              <CheckSquare className="w-5 h-5 mr-3" />
+              <div className="text-left">
+                <div className="font-medium">{t('stores.csvModeSelect', 'Selektieren')}</div>
+                <div className="text-xs opacity-80">{t('stores.csvModeSelectDesc', 'Stores aus Datei auswählen')}</div>
+              </div>
+            </Button>
+            <Button
+              onClick={() => processCsvFile('exclude')}
+              className="w-full justify-start bg-[#EF4444] hover:bg-[#DC2626] text-white rounded-sm"
+              data-testid="csv-mode-exclude-btn"
+            >
+              <X className="w-5 h-5 mr-3" />
+              <div className="text-left">
+                <div className="font-medium">{t('stores.csvModeExclude', 'Exkludieren')}</div>
+                <div className="text-xs opacity-80">{t('stores.csvModeExcludeDesc', 'Stores aus Datei von Auswahl entfernen')}</div>
+              </div>
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowCsvModeDialog(false);
+                setPendingCsvFile(null);
+              }}
+              className="rounded-sm"
+            >
+              {t('common.cancel', 'Abbrechen')}
             </Button>
           </DialogFooter>
         </DialogContent>

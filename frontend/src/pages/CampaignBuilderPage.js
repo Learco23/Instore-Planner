@@ -10,7 +10,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
 import { 
   getCampaign, 
   createCampaign, 
@@ -105,6 +105,10 @@ const CampaignBuilderPage = () => {
   const { t } = useTranslation();
   const isEdit = !!id;
   const fileInputRef = useRef(null);
+  
+  // CSV Upload mode for Line Items
+  const [showCsvModeDialog, setShowCsvModeDialog] = useState(false);
+  const [pendingCsvFile, setPendingCsvFile] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -764,14 +768,43 @@ const CampaignBuilderPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     
+    // Store file and show mode selection dialog
+    setPendingCsvFile(file);
+    setShowCsvModeDialog(true);
+    e.target.value = '';
+  };
+
+  const processCsvImport = async (mode) => {
+    if (!pendingCsvFile) return;
+    
     try {
-      const response = await importStoresCsvSelection(file);
-      setLineItemForm({ ...lineItemForm, selected_stores: response.data.store_ids });
-      toast.success(`${response.data.count} Stores aus CSV importiert`);
+      const response = await importStoresCsvSelection(pendingCsvFile);
+      const importedStoreIds = response.data.store_ids || [];
+      
+      if (mode === 'select') {
+        // SELECT mode: set selection to imported stores
+        setLineItemForm({ ...lineItemForm, selected_stores: importedStoreIds });
+        toast.success(`${response.data.count} Stores aus CSV ausgewählt`);
+      } else {
+        // EXCLUDE mode: remove imported stores from current selection
+        // If nothing selected, first select all filtered stores, then exclude
+        const filteredStores = getFilteredStores();
+        let baseStoreIds = lineItemForm.selected_stores?.length > 0 
+          ? lineItemForm.selected_stores 
+          : filteredStores.map(s => s.id);
+        
+        const excludedIds = new Set(importedStoreIds);
+        const remainingIds = baseStoreIds.filter(id => !excludedIds.has(id));
+        
+        setLineItemForm({ ...lineItemForm, selected_stores: remainingIds });
+        toast.success(`${response.data.count} Stores aus CSV exkludiert`);
+      }
     } catch (error) {
       toast.error('CSV Import fehlgeschlagen');
     }
-    e.target.value = '';
+    
+    setPendingCsvFile(null);
+    setShowCsvModeDialog(false);
   };
 
   // POI Filter handler - selects stores within radius of POIs
@@ -2120,6 +2153,56 @@ const CampaignBuilderPage = () => {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* CSV Upload Mode Selection Dialog */}
+      <Dialog open={showCsvModeDialog} onOpenChange={setShowCsvModeDialog}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle className="text-[#0A0A0A] font-semibold">
+              Import-Modus wählen
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            <p className="text-sm text-[#5E6470]">
+              Wie sollen die Stores aus der Datei verarbeitet werden?
+            </p>
+            <Button
+              onClick={() => processCsvImport('select')}
+              className="w-full justify-start bg-[#10B981] hover:bg-[#059669] text-white rounded-sm"
+              data-testid="csv-mode-select-btn"
+            >
+              <CheckSquare className="w-5 h-5 mr-3" />
+              <div className="text-left">
+                <div className="font-medium">Selektieren</div>
+                <div className="text-xs opacity-80">Stores aus Datei auswählen</div>
+              </div>
+            </Button>
+            <Button
+              onClick={() => processCsvImport('exclude')}
+              className="w-full justify-start bg-[#EF4444] hover:bg-[#DC2626] text-white rounded-sm"
+              data-testid="csv-mode-exclude-btn"
+            >
+              <X className="w-5 h-5 mr-3" />
+              <div className="text-left">
+                <div className="font-medium">Exkludieren</div>
+                <div className="text-xs opacity-80">Stores aus Datei von Auswahl entfernen</div>
+              </div>
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowCsvModeDialog(false);
+                setPendingCsvFile(null);
+              }}
+              className="rounded-sm"
+            >
+              Abbrechen
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
