@@ -234,6 +234,63 @@ const BulkGeocoder = ({ onStoresUpdated }) => {
     }
   };
 
+  // Download template Excel file with example data
+  const downloadTemplate = () => {
+    const templateData = [
+      {
+        store_name: 'Beispiel Store 1',
+        street: 'Hauptstraße 15',
+        postal_code: '80331',
+        city: 'München',
+        country: 'Germany'
+      },
+      {
+        store_name: 'Beispiel Store 2',
+        street: 'Kärntner Straße 25',
+        postal_code: '1010',
+        city: 'Wien',
+        country: 'Austria'
+      },
+      {
+        store_name: 'Beispiel Store 3',
+        street: 'Bahnhofstrasse 50',
+        postal_code: '8001',
+        city: 'Zürich',
+        country: 'Switzerland'
+      },
+      {
+        store_name: 'Beispiel Store 4',
+        street: 'Gran Via 32',
+        postal_code: '28013',
+        city: 'Madrid',
+        country: 'Spain'
+      },
+      {
+        store_name: 'Beispiel Store 5',
+        street: 'Atatürk Bulvarı 100',
+        postal_code: '06420',
+        city: 'Ankara',
+        country: 'Turkey'
+      }
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.json_to_sheet(templateData);
+    
+    // Set column widths for better readability
+    worksheet['!cols'] = [
+      { wch: 20 }, // store_name
+      { wch: 25 }, // street
+      { wch: 12 }, // postal_code
+      { wch: 15 }, // city
+      { wch: 15 }  // country
+    ];
+    
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Adressen');
+    XLSX.writeFile(workbook, 'geocoder_vorlage.xlsx');
+    toast.success('Vorlage heruntergeladen');
+  };
+
   return (
     <Card className="border-[#E5E7EB] rounded-sm shadow-sm">
       <CardHeader className="pb-4">
@@ -246,6 +303,26 @@ const BulkGeocoder = ({ onStoresUpdated }) => {
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Template Download */}
+        <div className="p-3 bg-[#F0F9FF] border border-[#0055FF]/20 rounded-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-[#0A0A0A]">Beispiel-Vorlage</p>
+              <p className="text-xs text-[#5E6470]">Excel-Datei mit korrekter Spaltenstruktur und Beispieldaten</p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={downloadTemplate}
+              className="rounded-sm border-[#0055FF] text-[#0055FF] hover:bg-[#0055FF] hover:text-white"
+              data-testid="download-template-btn"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Vorlage herunterladen
+            </Button>
+          </div>
+        </div>
+
         {/* File Upload */}
         <div className="space-y-2">
           <Label className="text-sm font-medium">Excel-Datei auswählen</Label>
@@ -278,7 +355,7 @@ const BulkGeocoder = ({ onStoresUpdated }) => {
             )}
           </div>
           <p className="text-xs text-[#5E6470]">
-            Unterstützte Spalten: street/Straße, city/Stadt, postal_code/PLZ, country/Land
+            Unterstützte Spalten: store_name, street, postal_code, city, country
           </p>
         </div>
 
