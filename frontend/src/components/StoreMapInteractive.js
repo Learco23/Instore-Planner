@@ -33,6 +33,8 @@ const StoreMapInteractive = ({
   const markersRef = useRef([]);
   const drawnItemsRef = useRef(null);
   const drawControlRef = useRef(null);
+  const initialFitDoneRef = useRef(false);
+  const lastStoresKeyRef = useRef('');
   const [selectionMode, setSelectionMode] = useState('click'); // 'click', 'polygon', 'rectangle'
   const [isDrawing, setIsDrawing] = useState(false);
 
@@ -202,6 +204,11 @@ const StoreMapInteractive = ({
 
     if (stores.length === 0) return;
 
+    // Check if stores have changed (not just selection)
+    const storesKey = stores.map(s => s.id).sort().join(',');
+    const storesChanged = storesKey !== lastStoresKeyRef.current;
+    lastStoresKeyRef.current = storesKey;
+
     // Add markers for each store
     const bounds = [];
     stores.forEach((store) => {
@@ -258,9 +265,11 @@ const StoreMapInteractive = ({
       bounds.push([store.lat, store.lng]);
     });
 
-    // Fit map to bounds
-    if (bounds.length > 0) {
+    // Only fit bounds on initial load OR when stores list actually changes
+    // Do NOT fit bounds when just selection or mode changes
+    if (bounds.length > 0 && (!initialFitDoneRef.current || storesChanged)) {
       mapInstance.current.fitBounds(bounds, { padding: [20, 20], maxZoom: 12 });
+      initialFitDoneRef.current = true;
     }
   }, [stores, selectedStores, onStoreSelect, selectionMode]);
 
