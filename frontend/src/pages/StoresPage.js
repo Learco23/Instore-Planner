@@ -11,7 +11,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../componen
 import { getStores, getCountries, deleteStore, getNetworks, getScreenPackages, createScreenPackage, updateScreenPackage, deleteScreenPackage } from '../services/api';
 import { toast } from 'sonner';
 import { MapPin, Search, Trash2, Filter, Download, CheckSquare, Square, Package, Plus, Edit2, Save, Upload, Target, X, Globe, ChevronDown, ChevronUp } from 'lucide-react';
-import StoreMap from '../components/StoreMap';
+import StoreMapInteractive from '../components/StoreMapInteractive';
 import POIFilter from '../components/POIFilter';
 import BulkGeocoder from '../components/BulkGeocoder';
 import * as XLSX from 'xlsx';
@@ -334,6 +334,16 @@ const StoresPage = () => {
       }
       return newSet;
     });
+  };
+
+  // Handle map multi-select (polygon/rectangle)
+  const handleMapMultiSelect = (storeIds) => {
+    setSelectedStores(prev => {
+      const newSet = new Set(prev);
+      storeIds.forEach(id => newSet.add(id));
+      return newSet;
+    });
+    toast.success(t('stores.mapSelectSuccess', '{{count}} Stores per Karte ausgewählt', { count: storeIds.length }));
   };
 
   const toggleSelectAll = () => {
@@ -673,8 +683,15 @@ const StoresPage = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-[400px] rounded-sm overflow-hidden border border-[#E5E7EB]">
-              <StoreMap stores={filteredStores} />
+            <div className="rounded-sm overflow-hidden border border-[#E5E7EB]">
+              <StoreMapInteractive 
+                stores={filteredStores} 
+                selectedStores={Array.from(selectedStores)}
+                onStoreSelect={toggleStoreSelection}
+                onMultiSelect={handleMapMultiSelect}
+                height="450px"
+                enableDrawing={true}
+              />
             </div>
           </CardContent>
         </Card>

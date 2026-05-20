@@ -62,7 +62,7 @@ import {
   CalendarCheck,
   Copy
 } from 'lucide-react';
-import StoreMap from '../components/StoreMap';
+import StoreMapInteractive from '../components/StoreMapInteractive';
 import POIFilter from '../components/POIFilter';
 
 const DAYS = [
@@ -744,6 +744,14 @@ const CampaignBuilderPage = () => {
     } else {
       setLineItemForm({ ...lineItemForm, selected_stores: [...current, storeId] });
     }
+  };
+
+  // Handle map multi-select (polygon/rectangle)
+  const handleMapMultiStoreSelect = (storeIds) => {
+    const current = lineItemForm.selected_stores;
+    const newSelection = [...new Set([...current, ...storeIds])];
+    setLineItemForm({ ...lineItemForm, selected_stores: newSelection });
+    toast.success(`${storeIds.length} Stores per Karte ausgewählt`);
   };
 
   const handleDayToggle = (day) => {
@@ -2111,10 +2119,17 @@ const CampaignBuilderPage = () => {
               )}
               
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {/* Store Map */}
+                {/* Store Map with Interactive Selection */}
                 {getFilteredStores().length > 0 && (
-                  <div className="h-[200px] border border-[#E5E7EB] rounded-sm overflow-hidden">
-                    <StoreMap stores={getSearchedStores()} selectedStores={lineItemForm.selected_stores} onStoreSelect={handleStoreSelection} />
+                  <div className="border border-[#E5E7EB] rounded-sm overflow-hidden">
+                    <StoreMapInteractive 
+                      stores={getSearchedStores()} 
+                      selectedStores={lineItemForm.selected_stores} 
+                      onStoreSelect={handleStoreSelection}
+                      onMultiSelect={handleMapMultiStoreSelect}
+                      height="220px"
+                      enableDrawing={true}
+                    />
                   </div>
                 )}
                 
