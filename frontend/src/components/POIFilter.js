@@ -41,6 +41,28 @@ const POIFilter = ({
   const [expandedPois, setExpandedPois] = useState({});
   const [selectedStoreIds, setSelectedStoreIds] = useState(new Set());
 
+  // Helper function to parse CSV line with proper quote handling
+  const parseCSVLine = (line) => {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      
+      if (char === '"') {
+        inQuotes = !inQuotes;
+      } else if ((char === ',' || char === ';' || char === '\t') && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -84,7 +106,8 @@ const POIFilter = ({
         
         const parsedPois = [];
         for (let i = startIndex; i < lines.length; i++) {
-          const parts = lines[i].split(/[,;\t]/).map(p => p.trim());
+          // Use proper CSV parsing that handles quoted fields
+          const parts = parseCSVLine(lines[i]);
           
           if (parts.length > Math.max(latIndex, lngIndex, nameIndex)) {
             const name = parts[nameIndex] || `POI ${i}`;
